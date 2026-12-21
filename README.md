@@ -14,6 +14,7 @@ Ein minimalistischer Android-Launcher für das Pixel 10 (Android 13 oder neuer),
 - **Echte Android-Widgets:** jedes installierte Widget lässt sich hinzufügen, z. B. Kalender, Google-Wetter oder Musik. Im Bearbeiten-Modus kannst du Widgets verschieben, in der Höhe ändern und entfernen.
 - **News-Seite ganz links:** Schlagzeilen aus RSS-/Atom-Feeds, nach Zeit sortiert, mit Filter nach Quelle. Zum Aktualisieren nach unten ziehen. Voreingestellt sind Tagesschau, SPIEGEL und heise. Weitere Vorschläge sind ZEIT, FAZ, SZ, golem, t3n und BBC, und eigene Feed-URLs sind möglich.
 - **App-Drawer:** nach oben wischen zeigt alle Apps, mit lokaler Suche (keine Google-Suche). Enter startet den ersten Treffer. Apps lassen sich direkt aus dem Drawer auf den Homescreen ziehen.
+- **Benachrichtigungen am Icon:** ein Punkt oder die Anzahl offener Benachrichtigungen, auch an Ordnern (Summe). Einstellbar unter *Homescreen → Benachrichtigungen am App-Icon*. Braucht einmalig den Benachrichtigungszugriff. Bei nicht aus dem Play Store installierten Apps verlangt Android vorher unter *App-Info → ⋮ → Eingeschränkte Einstellungen zulassen* eine Freigabe.
 - **Apps umbenennen:** lange auf eine App drücken → „Umbenennen“. Der eigene Name gilt überall (Homescreen, Ordner, Drawer, Suche); „Zurücksetzen“ stellt den Originalnamen wieder her. Eigene Namen aus Lawnchair werden beim Import übernommen.
 
 ## Bedienung

@@ -36,6 +36,8 @@ object Prefs {
     var showLabels by boolPref("labels", true)
     var monochromeIcons by boolPref("mono", false)
     var showClock by boolPref("clock", true)
+    /** 0 = aus, 1 = Punkt, 2 = Zahl */
+    var badgeStyle by intPref("badge_style", 1)
     var homeInitialized by boolPref("home_init", false)
     /** Nur noch für die Übernahme aus Version 1. */
     var homeApps by listPref("home_apps")

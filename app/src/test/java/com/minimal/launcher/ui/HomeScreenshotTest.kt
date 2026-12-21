@@ -35,6 +35,7 @@ import org.junit.Assume.assumeTrue
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.test.espresso.Espresso
+import com.minimal.launcher.notifications.Badges
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -82,6 +83,16 @@ class HomeScreenshotTest {
         }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("$out/1_seite1.png")
+        // Benachrichtigungs-Badges: Punkt und Zahl
+        val withBadges = AppRepository.apps.value.take(12).mapIndexed { i, a -> "${a.packageName}#${a.key.substringAfterLast('#')}" to listOf(1, 3, 12, 150)[i % 4] }.toMap()
+        Badges.counts = withBadges
+        Prefs.badgeStyle = BADGE_DOT
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("$out/1c_punkte.png")
+        Prefs.badgeStyle = BADGE_COUNT
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("$out/1d_zahlen.png")
+        Badges.counts = emptyMap()
         // Kontextmenü im Glas-Look (alle Fenster, also auch das Menü-Fenster)
         val firstApp = result.layout.items.firstOrNull { it.item is AppItem && (it.loc as? Loc.Page)?.page == 0 }
         if (firstApp != null) {

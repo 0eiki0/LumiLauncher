@@ -43,6 +43,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.minimal.launcher.notifications.Badges
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -318,8 +319,12 @@ private fun HomeItemView(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         when (item) {
-            is AppItem -> Image(app!!.icon, contentDescription = app.label, modifier = Modifier.size(iconSize))
-            is FolderItem -> FolderIcon(item, apps, iconSize)
+            is AppItem -> BadgedIcon(Badges.countFor(app), iconSize) {
+                Image(app!!.icon, contentDescription = app.label, modifier = Modifier.size(iconSize))
+            }
+            is FolderItem -> BadgedIcon(item.apps.sumOf { Badges.countFor(apps[it]) }, iconSize) {
+                FolderIcon(item, apps, iconSize)
+            }
         }
         if (showLabel) {
             Spacer(Modifier.height(5.dp))

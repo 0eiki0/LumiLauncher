@@ -153,6 +153,7 @@ private fun SettingsScreen(section: String?) {
                 AppRepository.reload()
             }
         }
+        item { BadgeSettings() }
         item { SwitchRow("Uhr und Datum anzeigen", null, Prefs.showClock) { Prefs.showClock = it } }
         item {
             Hint("Apps und Ordner verschiebst du direkt auf dem Homescreen: lange drücken und ziehen. " +
@@ -216,7 +217,7 @@ private fun SettingsScreen(section: String?) {
 }
 
 // Position des Abschnitts "Wetter" in der Liste (wird für den Direktsprung genutzt).
-private const val WEATHER_INDEX = 15
+private const val WEATHER_INDEX = 16
 
 private fun normalizeHome() = HomeStore.update { it }
 

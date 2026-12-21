@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.minimal.launcher.notifications.Badges
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -138,7 +139,9 @@ fun AppIcon(
             .padding(horizontal = 2.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Image(bitmap = app.icon, contentDescription = app.label, modifier = Modifier.size(iconSize))
+        BadgedIcon(Badges.countFor(app), iconSize) {
+            Image(bitmap = app.icon, contentDescription = app.label, modifier = Modifier.size(iconSize))
+        }
         if (showLabel) {
             Spacer(Modifier.height(6.dp))
             Text(
