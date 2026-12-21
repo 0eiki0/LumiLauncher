@@ -38,6 +38,8 @@ object Prefs {
     var showClock by boolPref("clock", true)
     /** 0 = aus, 1 = Punkt, 2 = Zahl */
     var badgeStyle by intPref("badge_style", 1)
+    /** 0 = Systemfarbe, 1 = Farbe aus dem App-Icon, sonst feste Farbe (ARGB) */
+    var badgeColor by intPref("badge_color", 0xFFE5484D.toInt())
     var homeInitialized by boolPref("home_init", false)
     /** Nur noch für die Übernahme aus Version 1. */
     var homeApps by listPref("home_apps")

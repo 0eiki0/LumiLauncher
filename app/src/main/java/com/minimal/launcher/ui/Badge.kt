@@ -20,8 +20,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.minimal.launcher.Prefs
+import com.minimal.launcher.apps.AppEntry
 
-private val BadgeColor = Color(0xFFE5484D)
 private val BadgeRing = Color(0xFF1B1B1F)
 
 const val BADGE_OFF = 0
@@ -30,11 +30,12 @@ const val BADGE_COUNT = 2
 
 /** Icon mit Benachrichtigungs-Punkt oder -Zahl oben rechts. */
 @Composable
-fun BadgedIcon(count: Int, iconSize: Dp, content: @Composable BoxScope.() -> Unit) {
+fun BadgedIcon(count: Int, iconSize: Dp, colorFrom: AppEntry? = null, content: @Composable BoxScope.() -> Unit) {
     Box(Modifier.size(iconSize)) {
         content()
         val style = Prefs.badgeStyle
         if (count > 0 && style != BADGE_OFF) {
+            val color = badgeColor(colorFrom)
             if (style == BADGE_DOT) {
                 val d = iconSize * 0.24f
                 Box(
@@ -44,7 +45,7 @@ fun BadgedIcon(count: Int, iconSize: Dp, content: @Composable BoxScope.() -> Uni
                         .size(d)
                         .border(1.5.dp, BadgeRing, CircleShape)
                         .padding(1.5.dp)
-                        .background(BadgeColor, CircleShape),
+                        .background(color, CircleShape),
                 )
             } else {
                 val h = iconSize * 0.36f
@@ -57,13 +58,13 @@ fun BadgedIcon(count: Int, iconSize: Dp, content: @Composable BoxScope.() -> Uni
                         .widthIn(min = h)
                         .border(1.5.dp, BadgeRing, CircleShape)
                         .padding(1.5.dp)
-                        .background(BadgeColor, CircleShape)
+                        .background(color, CircleShape)
                         .padding(horizontal = h * 0.18f),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         if (count > 99) "99+" else count.toString(),
-                        color = Color.White,
+                        color = badgeTextColor(color),
                         fontSize = fontSize,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,

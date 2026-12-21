@@ -139,7 +139,7 @@ fun AppIcon(
             .padding(horizontal = 2.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        BadgedIcon(Badges.countFor(app), iconSize) {
+        BadgedIcon(Badges.countFor(app), iconSize, colorFrom = app) {
             Image(bitmap = app.icon, contentDescription = app.label, modifier = Modifier.size(iconSize))
         }
         if (showLabel) {

@@ -1,6 +1,28 @@
 package com.minimal.launcher.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Slider
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.toArgb
+import com.minimal.launcher.ui.BADGE_COLOR_ICON
+import com.minimal.launcher.ui.BADGE_COLOR_SYSTEM
+import com.minimal.launcher.ui.BadgePresets
+import com.minimal.launcher.ui.BadgedIcon
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,6 +72,8 @@ fun BadgeSettings() {
             }
         }
 
+        if (Prefs.badgeStyle != BADGE_OFF) BadgeColorPicker()
+
         if (Prefs.badgeStyle != BADGE_OFF && !access) {
             Spacer(Modifier.height(10.dp))
             Text(
@@ -73,5 +97,101 @@ fun BadgeSettings() {
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
+    }
+}
+
+/** Farbauswahl für die Badges: Icon-Farbe, Systemfarbe, Vorgaben oder eine eigene Farbe. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BadgeColorPicker() {
+    val current = Prefs.badgeColor
+    val isPreset = BadgePresets.any { it.second.toArgb() == current }
+    val isCustom = current != BADGE_COLOR_SYSTEM && current != BADGE_COLOR_ICON && !isPreset
+    var showCustom by remember { mutableStateOf(isCustom) }
+
+    Spacer(Modifier.height(16.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Farbe", Modifier.weight(1f))
+        // Vorschau mit der gewählten Farbe
+        BadgedIcon(count = 3, iconSize = 40.dp) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest))
+        }
+        Spacer(Modifier.width(8.dp))
+    }
+    Spacer(Modifier.height(10.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Swatch(
+            label = "Icon",
+            brush = Brush.sweepGradient(listOf(Color(0xFFE5484D), Color(0xFFFFC53D), Color(0xFF30A46C), Color(0xFF3E63DD), Color(0xFFE5484D))),
+            selected = current == BADGE_COLOR_ICON,
+        ) { Prefs.badgeColor = BADGE_COLOR_ICON; showCustom = false }
+        Swatch("System", SolidColor(MaterialTheme.colorScheme.primary), current == BADGE_COLOR_SYSTEM) {
+            Prefs.badgeColor = BADGE_COLOR_SYSTEM; showCustom = false
+        }
+        BadgePresets.forEach { (name, color) ->
+            Swatch(name, SolidColor(color), current == color.toArgb()) { Prefs.badgeColor = color.toArgb(); showCustom = false }
+        }
+        Swatch(
+            label = "Eigene",
+            brush = Brush.sweepGradient((0..6).map { Color.hsv(it * 60f % 360f, 0.75f, 0.95f) }),
+            selected = isCustom || showCustom,
+        ) {
+            showCustom = true
+            if (!isCustom) Prefs.badgeColor = Color.hsv(200f, 0.75f, 0.92f).toArgb()
+        }
+    }
+    Text(
+        when {
+            current == BADGE_COLOR_ICON -> "Jede App bekommt die Hauptfarbe ihres Icons."
+            current == BADGE_COLOR_SYSTEM -> "Passt sich den Farben deines Hintergrundbilds an."
+            else -> BadgePresets.firstOrNull { it.second.toArgb() == current }?.first ?: "Eigene Farbe"
+        },
+        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+    if (showCustom || isCustom) CustomColor()
+}
+
+@Composable
+private fun CustomColor() {
+    val hsv = remember(Prefs.badgeColor) {
+        FloatArray(3).also { android.graphics.Color.colorToHSV(Prefs.badgeColor, it) }
+    }
+    var hue by remember { mutableFloatStateOf(hsv[0]) }
+    var sat by remember { mutableFloatStateOf(hsv[1]) }
+    var value by remember { mutableFloatStateOf(hsv[2]) }
+    fun save() { Prefs.badgeColor = Color.hsv(hue, sat, value).toArgb() }
+
+    Spacer(Modifier.height(8.dp))
+    Text("Farbton", fontSize = 13.sp)
+    Box(
+        Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))
+            .background(Brush.horizontalGradient((0..6).map { Color.hsv(it * 60f % 360f, 1f, 1f) })),
+    )
+    Slider(value = hue, onValueChange = { hue = it; save() }, valueRange = 0f..359f)
+    Text("Sättigung", fontSize = 13.sp)
+    Slider(value = sat, onValueChange = { sat = it; save() }, valueRange = 0f..1f)
+    Text("Helligkeit", fontSize = 13.sp)
+    Slider(value = value, onValueChange = { value = it; save() }, valueRange = 0.2f..1f)
+}
+
+@Composable
+private fun Swatch(label: String, brush: Brush, selected: Boolean, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(48.dp)) {
+        Box(
+            Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onClick)
+                .border(
+                    if (selected) 3.dp else 1.dp,
+                    if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
+                    CircleShape,
+                )
+                .padding(if (selected) 5.dp else 2.dp)
+                .clip(CircleShape)
+                .background(brush),
+        )
+        Text(label, fontSize = 10.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

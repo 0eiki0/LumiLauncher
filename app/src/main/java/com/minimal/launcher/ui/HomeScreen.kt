@@ -322,10 +322,13 @@ private fun HomeItemView(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         when (item) {
-            is AppItem -> BadgedIcon(Badges.countFor(app), iconSize) {
+            is AppItem -> BadgedIcon(Badges.countFor(app), iconSize, colorFrom = app) {
                 Image(app!!.icon, contentDescription = app.label, modifier = Modifier.size(iconSize))
             }
-            is FolderItem -> BadgedIcon(item.apps.sumOf { Badges.countFor(apps[it]) }, iconSize) {
+            is FolderItem -> BadgedIcon(
+                item.apps.sumOf { Badges.countFor(apps[it]) }, iconSize,
+                colorFrom = item.apps.firstNotNullOfOrNull { k -> apps[k]?.takeIf { Badges.countFor(it) > 0 } },
+            ) {
                 FolderIcon(item, apps, iconSize)
             }
         }

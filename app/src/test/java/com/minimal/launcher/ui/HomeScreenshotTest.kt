@@ -36,6 +36,7 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.test.espresso.Espresso
 import com.minimal.launcher.notifications.Badges
+import androidx.compose.ui.graphics.toArgb
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -90,9 +91,11 @@ class HomeScreenshotTest {
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("$out/1c_punkte.png")
         Prefs.badgeStyle = BADGE_COUNT
+        Prefs.badgeColor = BADGE_COLOR_ICON
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("$out/1d_zahlen.png")
         Badges.counts = emptyMap()
+        Prefs.badgeColor = DefaultBadgeColor.toArgb()
         // Kontextmenü im Glas-Look (alle Fenster, also auch das Menü-Fenster)
         val firstApp = result.layout.items.firstOrNull { it.item is AppItem && (it.loc as? Loc.Page)?.page == 0 }
         if (firstApp != null) {
