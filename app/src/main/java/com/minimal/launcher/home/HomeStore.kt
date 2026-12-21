@@ -16,7 +16,7 @@ object HomeStore {
     fun init() {
         val json = Prefs.homeLayoutJson
         layout = if (json.isNotEmpty()) {
-            runCatching { HomeLayoutJson.decode(json) }.getOrDefault(HomeLayout())
+            runCatching { HomeLayoutJson.decode(json).normalized(grid).compactPages() }.getOrDefault(HomeLayout())
         } else if (Prefs.homeInitialized) {
             // Übernahme aus Version 1 (einfache Liste)
             var l = HomeLayout()

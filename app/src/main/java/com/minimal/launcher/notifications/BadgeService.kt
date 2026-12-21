@@ -3,9 +3,12 @@ package com.minimal.launcher.notifications
 import android.app.Notification
 import android.os.Handler
 import android.os.Looper
+import android.os.UserHandle
 import android.os.UserManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import com.minimal.launcher.Prefs
+import com.minimal.launcher.ui.BADGE_OFF
 
 /**
  * Führt mit, welche Benachrichtigungen offen sind, um Punkte bzw. Zahlen an den App-Icons anzuzeigen.
@@ -19,7 +22,12 @@ class BadgeService : NotificationListenerService() {
     private val runPublish = Runnable { publish() }
     private val entries = HashMap<String, Badges.Entry>()
 
+    private val serials = HashMap<UserHandle, Long>()
+
     override fun onListenerConnected() {
+        Badges.disconnect = { runCatching { requestUnbind() } }
+        // Badges aus: gar nicht erst zuhören, sonst weckt jede Benachrichtigung den Launcher
+        if (Prefs.badgeStyle == BADGE_OFF) { runCatching { requestUnbind() }; return }
         entries.clear()
         val ranking = runCatching { currentRanking }.getOrNull()
         runCatching { activeNotifications }.getOrNull()?.forEach { entries[it.key] = entry(it, ranking) }
@@ -32,6 +40,7 @@ class BadgeService : NotificationListenerService() {
         handler.removeCallbacks(runPublish)
         entries.clear()
         Badges.onHomeVisible = null
+        Badges.disconnect = null
         Badges.connected = false
         Badges.counts = emptyMap()
     }
@@ -73,7 +82,7 @@ class BadgeService : NotificationListenerService() {
         val n = sbn.notification
         return Badges.Entry(
             packageName = sbn.packageName,
-            userSerial = getSystemService(UserManager::class.java).getSerialNumberForUser(sbn.user),
+            userSerial = serials.getOrPut(sbn.user) { getSystemService(UserManager::class.java).getSerialNumberForUser(sbn.user) },
             number = n.number,
             groupKey = sbn.groupKey.takeIf { n.group != null },
             isGroupSummary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0,

@@ -15,6 +15,14 @@ object Power {
         if (saving(context)) return false
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)) return true
+        // Viele VPN-Apps gelten immer als getaktet, auch im WLAN. Dann zählt das Netz darunter.
+        @Suppress("DEPRECATION")
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && cm.allNetworks.any { n ->
+            cm.getNetworkCapabilities(n)?.let {
+                it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                    it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+            } == true
+        }
     }
 }

@@ -5,6 +5,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
+import com.minimal.launcher.ui.BADGE_OFF
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,6 +27,15 @@ object Badges {
 
     /** Vom [BadgeService] gesetzt, solange er verbunden ist. */
     internal var onHomeVisible: (() -> Unit)? = null
+
+    /** Vom [BadgeService] gesetzt: Verbindung zum System trennen. */
+    internal var disconnect: (() -> Unit)? = null
+
+    /** Badges ein- oder ausgeschaltet: nur bei „ein“ hört der Dienst auf Benachrichtigungen. */
+    fun onStyleChanged(context: Context, style: Int) {
+        if (style == BADGE_OFF) disconnect?.invoke()
+        else if (!connected && hasAccess(context)) runCatching { NotificationListenerService.requestRebind(component(context)) }
+    }
 
     fun setHomeVisible(visible: Boolean) {
         homeVisible = visible

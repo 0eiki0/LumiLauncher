@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google-Sicherung nur verschlüsselt, und ohne die Liste der gelesenen Nachrichten. -->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <exclude domain="sharedpref" path="news_seen.xml" />
+    </cloud-backup>
+    <device-transfer />
+</data-extraction-rules>

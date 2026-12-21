@@ -6,6 +6,7 @@ import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,6 +59,7 @@ fun rememberVpnInfo(active: () -> Boolean = { true }): State<VpnInfo?> {
     val isActive by rememberUpdatedState(active)
     return produceState<VpnInfo?>(null, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val since = SystemClock.elapsedRealtime()
             while (true) {
                 snapshotFlow { isActive() }.first { it }
                 val info = withContext(Dispatchers.IO) { meter.apply(VpnStatus.read(context)) }
@@ -66,11 +68,17 @@ fun rememberVpnInfo(active: () -> Boolean = { true }): State<VpnInfo?> {
                 // Bei stehender Verbindung im eingestellten Takt, sonst und im Energiesparmodus höchstens alle 5 s
                 val connected = info.state == VpnState.PROTECTED || info.state == VpnState.PARTIAL
                 val interval = com.minimal.launcher.Prefs.vpnIntervalSec * 1000L
-                delay(if (connected && !com.minimal.launcher.Power.saving(context)) interval else maxOf(interval, 5_000L))
+                val fast = connected && !com.minimal.launcher.Power.saving(context)
+                // Liegt das Handy nur offen da, seltener: jede Messung weckt den Bildschirm aus der Ruherate
+                val idle = SystemClock.elapsedRealtime() - since > VPN_FAST_MS
+                delay(maxOf(interval, if (idle) 10_000L else if (fast) 0L else 5_000L))
             }
         }
     }
 }
+
+/** So lange nach dem Öffnen des Homescreens gilt der eingestellte Takt. */
+private const val VPN_FAST_MS = 60_000L
 
 internal fun VpnState.color(): Color = when (this) {
     VpnState.PROTECTED -> Color(0xFF4ADE80)

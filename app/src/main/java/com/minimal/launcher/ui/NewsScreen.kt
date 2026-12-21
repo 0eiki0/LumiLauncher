@@ -1,7 +1,5 @@
 package com.minimal.launcher.ui
 
-import android.content.Intent
-import android.net.Uri
 import android.text.format.DateUtils
 import android.app.Activity
 import androidx.compose.foundation.Image
@@ -120,7 +118,8 @@ fun NewsScreen(isVisible: Boolean) {
     val scrim = if (Prefs.newsBlur > 0 && blurSupported()) 1f - 0.55f / (1f - NEWS_BLUR_DIM) else 0.62f
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = scrim))) {
         PullToRefreshBox(
-            isRefreshing = state.loading,
+            // Unsichtbar nicht drehen lassen: das Laden auf Vorrat würde sonst den Homescreen ständig neu zeichnen
+            isRefreshing = state.loading && isVisible,
             onRefresh = { NewsRepository.refresh(force = true) },
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -213,7 +212,6 @@ private fun Modifier.openArticle(a: Article): Modifier {
     return clickable(enabled = a.link.isNotEmpty()) {
         NewsSeen.markOpened(a.id)
         (context as? Activity)?.let { ArticleViewer.open(it, a.link) }
-            ?: runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(a.link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 }
 

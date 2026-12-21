@@ -68,17 +68,25 @@ object ArticleViewer {
 
     /** Bereitet die Seite schon vor, z. B. wenn der Finger auf dem Beitrag liegt. */
     fun prefetch(url: String) {
-        runCatching { session?.mayLaunchUrl(Uri.parse(url), null, null) }
+        val uri = webUri(url) ?: return
+        runCatching { session?.mayLaunchUrl(uri, null, null) }
     }
 
     fun open(activity: Activity, url: String) {
-        val uri = Uri.parse(url)
+        val uri = webUri(url) ?: return
         if (!Prefs.newsInSheet || CustomTabsClient.getPackageName(activity, null) == null) {
             openInBrowser(activity, uri)
             return
         }
         runCatching { openSheet(activity, uri) }.onFailure { openInBrowser(activity, uri) }
     }
+
+    /**
+     * Nur echte Webadressen. Ein Feed könnte sonst über Links wie "tel:" oder eigene App-Adressen
+     * beliebige Apps auf dem Handy öffnen.
+     */
+    internal fun webUri(url: String): Uri? =
+        Uri.parse(url.trim()).takeIf { it.scheme?.lowercase() in setOf("https", "http") && !it.host.isNullOrEmpty() }
 
     private fun openSheet(activity: Activity, uri: Uri) {
         // Volle Bildschirmhöhe: Chrome begrenzt das Fenster selbst auf den Platz unter der Statusleiste,

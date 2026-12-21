@@ -66,7 +66,7 @@ fun BadgeSettings() {
             options.forEachIndexed { i, label ->
                 SegmentedButton(
                     selected = Prefs.badgeStyle == i,
-                    onClick = { Prefs.badgeStyle = i },
+                    onClick = { Prefs.badgeStyle = i; Badges.onStyleChanged(context, i) },
                     shape = SegmentedButtonDefaults.itemShape(i, options.size),
                 ) { Text(label) }
             }

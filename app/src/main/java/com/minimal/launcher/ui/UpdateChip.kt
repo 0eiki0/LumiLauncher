@@ -33,7 +33,7 @@ fun UpdateChip() {
         state is UpdateState.Moved -> "LumiLauncher ist umgezogen – neue App als Standard festlegen"
         state is UpdateState.Ready && state.newPackage != null -> "LumiLauncher zieht um – tippen für Details"
         state is UpdateState.NeedsConfirmation -> "Update auf ${state.release.version} – tippen zum Bestätigen"
-        state is UpdateState.Available && !Prefs.autoUpdate -> "LumiLauncher ${state.release.version} ist verfügbar"
+        state is UpdateState.Available && (!Prefs.autoUpdate || Updater.waitingForWifi) -> "LumiLauncher ${state.release.version} ist verfügbar"
         else -> return
     }
     Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(top = 4.dp), contentAlignment = Alignment.TopCenter) {

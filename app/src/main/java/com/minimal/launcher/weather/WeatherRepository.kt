@@ -10,6 +10,7 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.CancellationSignal
 import com.minimal.launcher.Http
+import com.minimal.launcher.Power
 import com.minimal.launcher.Prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +63,8 @@ object WeatherRepository {
     /** Nur für Tests. */
     internal fun setStateForTest(state: WeatherState) { _state.value = state }
 
-    private val maxAgeMs get() = Prefs.weatherIntervalMin * 60_000L
+    /** Im Energiesparmodus nur halb so oft. */
+    private val maxAgeMs get() = Prefs.weatherIntervalMin * 60_000L * if (Power.saving(appContext)) 2 else 1
     /** Nach einem Fehler (z. B. kein Netz oder kein Standort) nicht bei jedem Zurückkehren zum Homescreen erneut versuchen. */
     private const val RETRY_AFTER_ERROR_MS = 10 * 60 * 1000L
     /** Ein Standort, der jünger ist, reicht fürs Wetter (spart eine neue Ortung). Einstellbar. */
@@ -101,7 +103,7 @@ object WeatherRepository {
             }
             val (lat, lon, place) = loc
             val url = buildString {
-                append("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon")
+                append("https://api.open-meteo.com/v1/forecast?latitude=${coarse(lat)}&longitude=${coarse(lon)}")
                 append("&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,relative_humidity_2m")
                 append("&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max")
                 append("&timezone=auto&forecast_days=5")
@@ -185,7 +187,18 @@ object WeatherRepository {
         return fresh ?: last
     }
 
+    /** Auf etwa 1 km gerundet: fürs Wetter genau genug, und der Wetterdienst erfährt nicht den genauen Ort. */
+    internal fun coarse(degrees: Double): String = "%.2f".format(Locale.US, degrees)
+
+    /** Zuletzt bestimmter Ortsname, damit am selben Ort nicht jedes Mal neu nachgefragt wird. */
+    private var lastNamed: Pair<Location, String>? = null
+
     private suspend fun reverseGeocode(loc: Location): String? {
+        lastNamed?.let { (at, name) -> if (at.distanceTo(loc) < 1_000f) return name }
+        return lookUpName(loc)?.also { lastNamed = loc to it }
+    }
+
+    private suspend fun lookUpName(loc: Location): String? {
         if (!Geocoder.isPresent()) return null
         return withTimeoutOrNull(5_000) {
             suspendCancellableCoroutine { cont ->

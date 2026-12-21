@@ -35,12 +35,12 @@ object Prefs {
     internal fun reloadAll() = delegates.forEach { it.reload() }
 
     // Homescreen
-    var columns by intPref("columns", 4)
-    var rows by intPref("rows", 5)
-    var dockSize by intPref("dock_size", 4)
+    var columns by intPref("columns", 4, 2..10)
+    var rows by intPref("rows", 5, 2..12)
+    var dockSize by intPref("dock_size", 4, 0..10)
     var headerRows by intPref("header_rows", 2)
     var homeLayoutJson by stringPref("home_layout", "")
-    var iconSizeDp by intPref("icon_size", 56)
+    var iconSizeDp by intPref("icon_size", 56, 20..200)
     var showLabels by boolPref("labels", true)
     var monochromeIcons by boolPref("mono", false)
     var showClock by boolPref("clock", true)
@@ -171,9 +171,11 @@ object Prefs {
         private val read: SharedPreferences.(String, T) -> T,
         private val write: SharedPreferences.Editor.(String, T) -> Unit,
     ) : ReadWriteProperty<Any?, T> {
-        private val state by lazy { mutableStateOf(sp.read(key, default)) }
+        private val state by lazy { mutableStateOf(stored()) }
         init { delegates += this }
-        fun reload() { state.value = sp.read(key, default) }
+        fun reload() { state.value = stored() }
+        /** Ein Wert vom falschen Typ (beschädigte Sicherung) darf den Launcher nicht am Starten hindern. */
+        private fun stored(): T = runCatching { sp.read(key, default) }.getOrDefault(default)
         override fun getValue(thisRef: Any?, property: KProperty<*>): T = state.value
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
             // Regler melden beim Ziehen laufend denselben Wert; den nicht jedes Mal neu speichern
@@ -183,8 +185,8 @@ object Prefs {
         }
     }
 
-    private fun intPref(key: String, d: Int) =
-        PrefDelegate(key, d, { k, def -> getInt(k, def) }, { k, v -> putInt(k, v) })
+    private fun intPref(key: String, d: Int, range: IntRange = Int.MIN_VALUE..Int.MAX_VALUE) =
+        PrefDelegate(key, d, { k, def -> getInt(k, def).coerceIn(range) }, { k, v -> putInt(k, v) })
 
     private fun boolPref(key: String, d: Boolean) =
         PrefDelegate(key, d, { k, def -> getBoolean(k, def) }, { k, v -> putBoolean(k, v) })

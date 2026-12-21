@@ -66,7 +66,7 @@ fun UpdateSettings() {
                 Text("Automatisch aktualisieren")
                 Text(
                     "Prüft alle 6 Stunden auf GitHub (${BuildConfig.UPDATE_REPO}) und installiert neue Versionen, " +
-                        "sobald du auf dem Homescreen bist.",
+                        "sobald du auf dem Homescreen bist. Von selbst geladen wird nur im WLAN.",
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

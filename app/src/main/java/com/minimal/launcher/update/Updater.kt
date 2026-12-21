@@ -13,7 +13,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.minimal.launcher.BuildConfig
+import com.minimal.launcher.Http
+import com.minimal.launcher.Power
 import com.minimal.launcher.Prefs
+import com.minimal.launcher.readLimited
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -63,9 +66,14 @@ object Updater {
     /** Nach einem Fehler (z. B. offline) erst nach dieser Zeit erneut versuchen. */
     private const val RETRY_AFTER_ERROR_MS = 30 * 60 * 1000L
     @Volatile private var lastFailure = 0L
+    private const val MAX_APK_BYTES = 200L * 1024 * 1024
     private const val ACTION_STATUS = "de.lumilauncher.UPDATE_STATUS"
 
     var state by mutableStateOf<UpdateState>(UpdateState.Idle)
+        private set
+
+    /** Ein automatisch gefundenes Update wartet auf WLAN (oder das Ende des Energiesparmodus). */
+    var waitingForWifi by mutableStateOf(false)
         private set
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -99,6 +107,10 @@ object Updater {
                     check(auto = true)
                 }
             }
+            // Im Mobilfunk gefunden: laden, sobald WLAN da ist
+            is UpdateState.Available -> if (Prefs.autoUpdate && waitingForWifi && job?.isActive != true && Power.cheapToPrefetch(app)) {
+                job = scope.launch { downloadNow(s.release) }
+            }
             else -> Unit
         }
     }
@@ -131,7 +143,9 @@ object Updater {
                 UpdateState.Failed("Prüfen fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}")
             }
             val s = state
-            if (auto && s is UpdateState.Available) downloadNow(s.release)
+            if (auto && s is UpdateState.Available) {
+                if (Power.cheapToPrefetch(app)) downloadNow(s.release) else waitingForWifi = true
+            }
         }
     }
 
@@ -145,6 +159,7 @@ object Updater {
     }
 
     private suspend fun downloadNow(release: Release) {
+        waitingForWifi = false
         state = UpdateState.Downloading(release, 0f)
         state = try {
             val dir = updateDir().apply { mkdirs() }
@@ -327,7 +342,7 @@ object Updater {
 
     private fun httpGet(url: String): ByteArray {
         val conn = open(url)
-        try { return conn.inputStream.use { it.readBytes() } } finally { conn.disconnect() }
+        try { return conn.inputStream.use { it.readLimited(Http.MAX_BYTES) } } finally { conn.disconnect() }
     }
 
     private fun downloadTo(url: String, file: File, onProgress: (Float) -> Unit) {
@@ -344,6 +359,7 @@ object Updater {
                         if (n < 0) break
                         out.write(buf, 0, n)
                         done += n
+                        if (done > MAX_APK_BYTES) throw IOException("Datei zu groß")
                         if (total > 0 && done - lastReport > 128 * 1024) {
                             lastReport = done
                             onProgress(done.toFloat() / total)

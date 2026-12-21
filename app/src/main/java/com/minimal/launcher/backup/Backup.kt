@@ -6,7 +6,9 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import com.minimal.launcher.BuildConfig
+import com.minimal.launcher.Http
 import com.minimal.launcher.Prefs
+import com.minimal.launcher.readLimited
 import com.minimal.launcher.apps.AppRepository
 import com.minimal.launcher.home.AppItem
 import com.minimal.launcher.home.FolderItem
@@ -80,7 +82,7 @@ object Backup {
 
     /** Liest und prüft eine Sicherung. */
     fun read(context: Context, uri: Uri): JSONObject {
-        val text = context.contentResolver.openInputStream(uri)?.use { String(it.readBytes()) }
+        val text = context.contentResolver.openInputStream(uri)?.use { String(it.readLimited(Http.MAX_BYTES)) }
             ?: throw IOException("Datei lässt sich nicht öffnen")
         return parse(text)
     }

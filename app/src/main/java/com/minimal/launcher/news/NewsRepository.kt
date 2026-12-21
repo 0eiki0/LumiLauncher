@@ -73,11 +73,14 @@ object NewsRepository {
         _state.update { it.copy(updatedAt = 0) }
     }
 
-    /** Ob [refresh] ohne force gerade etwas laden würde. */
-    fun isStale(): Boolean {
+    /** Auf Vorrat (News-Seite nicht offen) seltener laden; beim Öffnen gilt [MAX_AGE_MS]. */
+    const val PREFETCH_AGE_MS = 60 * 60 * 1000L
+
+    /** Ob die Beiträge älter als [maxAgeMs] sind und gerade geladen werden darf. */
+    fun isStale(maxAgeMs: Long = MAX_AGE_MS): Boolean {
         val s = _state.value
         val now = System.currentTimeMillis()
-        return !s.loading && now - s.updatedAt >= MAX_AGE_MS && now - lastFailure >= RETRY_AFTER_ERROR_MS
+        return !s.loading && now - s.updatedAt >= maxAgeMs && now - lastFailure >= RETRY_AFTER_ERROR_MS
     }
 
     /** Nur für Tests. */
@@ -105,8 +108,16 @@ object NewsRepository {
         }
     }
 
-    private fun fetch(feed: Feed): List<Article> =
-        parse(Http.get(feed.url), feed.name)
+    private class Fetched(val etag: String?, val lastModified: String?, val articles: List<Article>)
+
+    /** Letzter Stand je Quelle. Hat sich nichts geändert, muss sie weder geladen noch ausgewertet werden. */
+    private val fetched = java.util.concurrent.ConcurrentHashMap<Feed, Fetched>()
+
+    internal fun fetch(feed: Feed): List<Article> {
+        val old = fetched[feed]
+        val r = Http.fetch(feed.url, old?.etag, old?.lastModified) ?: return old!!.articles
+        return parse(r.body, feed.name).also { fetched[feed] = Fetched(r.etag, r.lastModified, it) }
+    }
 
     fun parse(bytes: ByteArray, source: String): List<Article> {
         val p = Xml.newPullParser()
