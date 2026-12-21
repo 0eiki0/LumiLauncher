@@ -62,9 +62,11 @@ LumiLauncher prüft alle 6 Stunden die [GitHub-Releases](https://github.com/0eik
 
 ### Neue Version veröffentlichen
 
-1. Auf GitHub unter *Releases → Draft a new release* einen Tag wie `v1.2.0` anlegen und das Release veröffentlichen.
-2. Der Workflow `.github/workflows/release.yml` führt die Tests aus, baut die signierte APK (Version aus dem Tag) und hängt sie als `LumiLauncher-v1.2.0.apk` an das Release.
-3. Die Apps auf den Handys finden das Update beim nächsten Prüfen.
+**Per Knopf (am einfachsten, auch in der GitHub-App):** *Actions → Release-APK bauen → Run workflow*, die neue Version eintragen (z. B. `1.2.0`) und starten. Der Workflow führt die Tests aus, baut die signierte APK aus dem aktuellen Stand von `main`, legt das Release an und hängt `LumiLauncher-1.2.0.apk` an. Eine Version, die es schon gibt oder die nicht höher ist als die letzte, lehnt er ab.
+
+**Oder von Hand:** Unter *Releases → Draft a new release* einen Tag wie `1.2.0` anlegen und veröffentlichen. Derselbe Workflow baut dann die APK und hängt sie an.
+
+Die Apps auf den Handys finden das Update beim nächsten Prüfen.
 
 Vor dem ersten Release müssen unter *Settings → Secrets and variables → Actions* diese Secrets angelegt sein:
 

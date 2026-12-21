@@ -3,6 +3,10 @@ name: Release-APK bauen
 # Baut bei jedem veröffentlichten Release die APK und hängt sie an das Release an.
 # Die App sucht genau diese APK für ihre automatischen Updates.
 # Bei einem Push auf main wird nur gebaut und getestet (nichts veröffentlicht).
+#
+# Release per Knopf: Actions → „Release-APK bauen“ → Run workflow, Version eintragen
+# (z. B. 1.0.5). Der Workflow baut den aktuellen Stand von main, legt das Release an
+# und hängt die APK an.
 on:
   release:
     types: [published]
@@ -10,8 +14,8 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Tag eines bestehenden Releases, z. B. v1.1.0"
+      version:
+        description: "Neue Version, z. B. 1.0.5 (muss höher sein als die letzte)"
         required: true
 
 permissions:
@@ -21,19 +25,36 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      TAG: ${{ github.event.release.tag_name || inputs.version }}
+      # true = per Knopf gestartet: Release wird hier neu angelegt
+      CREATE: ${{ github.event_name == 'workflow_dispatch' }}
     steps:
       - id: checkout
         uses: actions/checkout@v5
         with:
-          ref: ${{ env.TAG || github.sha }}
+          ref: ${{ github.event_name == 'release' && env.TAG || github.sha }}
 
       - name: Tag prüfen
         if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if ! [[ "$TAG" =~ ^v?[0-9]+(\.[0-9]+){0,2}$ ]]; then
-            echo "::error::Der Tag '$TAG' ist keine Versionsnummer. Bitte Tags wie v1.2.0 verwenden."
+            echo "::error::'$TAG' ist keine Versionsnummer. Bitte z. B. 1.2.0 eingeben."
             exit 1
+          fi
+          if [ "$CREATE" = "true" ]; then
+            # Per Knopf: nie ein bestehendes Release überschreiben, und nur höhere Versionen
+            if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+               git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+              echo "::error::Version $TAG gibt es schon. Bitte eine höhere Nummer nehmen."
+              exit 1
+            fi
+            latest=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName 2>/dev/null || true)
+            if [ -n "$latest" ] && [ "$(printf '%s\n%s\n' "${latest#v}" "${TAG#v}" | sort -V | tail -1)" != "${TAG#v}" ]; then
+              echo "::error::$TAG ist nicht höher als die letzte Version $latest. Der Updater würde sie ignorieren."
+              exit 1
+            fi
           fi
 
       - id: java
@@ -91,12 +112,21 @@ jobs:
           fi
 
       - name: APK an das Release hängen
-        if: env.TAG != ''
+        if: env.TAG != '' && env.CREATE != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk "LumiLauncher-$TAG.apk"
           gh release upload "$TAG" "LumiLauncher-$TAG.apk" --clobber
+
+      - name: Release anlegen
+        if: env.CREATE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "LumiLauncher-$TAG.apk"
+          gh release create "$TAG" "LumiLauncher-$TAG.apk" -R "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "LumiLauncher ${TAG#v}" --generate-notes
 
       - name: Fehler melden
         if: failure()
