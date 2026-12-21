@@ -34,19 +34,30 @@ fun isBlurSupported(context: android.content.Context): Boolean =
 /** Größte Unschärfe des Hintergrundbilds auf der News-Seite (bei 100 %). */
 const val NEWS_BLUR_MAX_PX = 120
 
+/** In so vielen Schritten wird sie beim Hineinwischen stärker. */
+const val NEWS_BLUR_STEPS = 10
+
+/** Abdunklung, die zusammen mit der Unschärfe der News-Seite kommt (bei ganz sichtbarer Seite). */
+const val NEWS_BLUR_DIM = 0.2f
+
 /**
- * Zeichnet das Hintergrundbild hinter dem Launcher weich, z. B. auf der News-Seite. [radius] in Pixeln.
+ * Zeichnet das Hintergrundbild hinter dem Launcher weich, z. B. auf der News-Seite.
+ * [radius] in Pixeln, [dim] dunkelt es zusätzlich ab (0..1). Ohne [enabled] ist beides ganz aus.
  *
- * Solange die Funktion an ist ([enabled]), bleibt sie auch bei Radius 0 angemeldet. Android legt dafür eine eigene
- * Ebene an; würde sie bei jedem Wischen neu angelegt, erschiene die Unschärfe nicht zuverlässig.
+ * Unschärfe und Abdunklung müssen sich immer gemeinsam ändern, wie in [GlassLayer]: Android leitet die Dauer des
+ * Übergangs nur aus der Abdunklung ab. Ändert sich allein der Radius, kann ein alter, schwächerer Wert stehen bleiben.
  */
-fun Activity.setWallpaperBlur(radius: Int, enabled: Boolean = true) {
+fun Activity.setWallpaperBlur(radius: Int, dim: Float, enabled: Boolean = true) {
     val w = window
     val r = if (enabled) radius else 0
-    val flag = WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-    val flags = if (enabled) w.attributes.flags or flag else w.attributes.flags and flag.inv()
-    if (w.attributes.blurBehindRadius == r && w.attributes.flags == flags) return
-    // Beides in einem Schritt, damit das Fenster nur einmal neu angeordnet wird
-    if (w.attributes.flags != flags) w.setFlags(flags, flag)
-    w.attributes = w.attributes.apply { blurBehindRadius = r }
+    val d = if (enabled) dim else 0f
+    val mask = WindowManager.LayoutParams.FLAG_BLUR_BEHIND or WindowManager.LayoutParams.FLAG_DIM_BEHIND
+    val flags = if (enabled) w.attributes.flags or mask else w.attributes.flags and mask.inv()
+    if (w.attributes.blurBehindRadius == r && w.attributes.flags == flags && (!enabled || w.attributes.dimAmount == d)) return
+    // Alles in einem Schritt, damit das Fenster nur einmal neu angeordnet wird
+    w.attributes = w.attributes.apply {
+        this.flags = flags
+        blurBehindRadius = r
+        dimAmount = d
+    }
 }

@@ -116,8 +116,8 @@ fun NewsScreen(isVisible: Boolean) {
     val dim = Color.White.copy(alpha = 0.6f)
     val showImages = Prefs.newsImages
 
-    // Mit Unschärfe reicht eine leichtere Abdunklung.
-    val scrim = if (Prefs.newsBlur > 0 && blurSupported()) 0.45f else 0.62f
+    // Mit Unschärfe dunkelt schon das Fenster ab (NEWS_BLUR_DIM), zusammen ergibt das 0,45
+    val scrim = if (Prefs.newsBlur > 0 && blurSupported()) 1f - 0.55f / (1f - NEWS_BLUR_DIM) else 0.62f
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = scrim))) {
         PullToRefreshBox(
             isRefreshing = state.loading,

@@ -110,22 +110,22 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
         val activity = context as? Activity
         val blurOn = blurSupported()
         LaunchedEffect(pagerState, newsEnabled, blurOn) {
-            if (activity == null || !blurOn) return@LaunchedEffect
-            if (!newsEnabled) {
-                activity.setWallpaperBlur(0, enabled = false)
+            if (activity == null) return@LaunchedEffect
+            if (!newsEnabled || !blurOn) {
+                activity.setWallpaperBlur(0, 0f, enabled = false)
                 return@LaunchedEffect
             }
             snapshotFlow {
                 val shown = (1f - (pagerState.currentPage + pagerState.currentPageOffsetFraction)).coerceIn(0f, 1f)
-                val radius = (shown * Prefs.newsBlur / 100f * NEWS_BLUR_MAX_PX / 8).roundToInt() * 8
-                radius to (Prefs.newsBlur > 0)
-            }.distinctUntilChanged().collectLatest { (radius, enabled) ->
-                activity.setWallpaperBlur(radius, enabled)
-                if (radius > 0) {
-                    // Steht die Seite still, den Wert noch einmal schicken (1 px mehr, sonst gilt er als unverändert):
-                    // Android übernimmt die Unschärfe sonst manchmal erst, wenn das Fenster neu angeordnet wird.
+                (shown * NEWS_BLUR_STEPS).roundToInt() to Prefs.newsBlur
+            }.distinctUntilChanged().collectLatest { (step, strength) ->
+                val p = step / NEWS_BLUR_STEPS.toFloat()
+                val radius = (p * strength / 100f * NEWS_BLUR_MAX_PX).roundToInt()
+                activity.setWallpaperBlur(radius, NEWS_BLUR_DIM * p, enabled = strength > 0)
+                if (step == NEWS_BLUR_STEPS && strength > 0) {
+                    // Steht die Seite still, den Endwert noch einmal schicken. Er muss sich dafür minimal unterscheiden.
                     delay(250)
-                    activity.setWallpaperBlur(radius + 1, enabled)
+                    activity.setWallpaperBlur(radius + 1, NEWS_BLUR_DIM + 0.01f)
                 }
             }
         }
