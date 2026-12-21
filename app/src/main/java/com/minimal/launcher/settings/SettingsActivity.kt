@@ -91,138 +91,10 @@ class SettingsActivity : ComponentActivity() {
     }
 }
 
-@Composable
-private fun SettingsScreen(section: String?) {
-    val context = LocalContext.current
-    val apps by AppRepository.apps.collectAsState()
-    val listState = rememberLazyListState()
-    val insets = WindowInsets.safeDrawing.asPaddingValues()
-
-    LaunchedEffect(section) {
-        // Direkt zum Wetter springen, wenn vom Wetter-Widget geöffnet
-        if (section == "weather") listState.scrollToItem(WEATHER_INDEX)
-        if (section == "update") listState.scrollToItem(2)
-    }
-
-    LazyColumn(
-        state = listState,
-        contentPadding = PaddingValues(
-            start = 20.dp, end = 20.dp,
-            top = insets.calculateTopPadding() + 16.dp,
-            bottom = insets.calculateBottomPadding() + 32.dp,
-        ),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        item { Text("Einstellungen", fontSize = 32.sp, fontWeight = FontWeight.Light, modifier = Modifier.padding(bottom = 8.dp)) }
-        item { DefaultLauncherCard() }
-        item { UpdateSettings() }
-
-        // ---------- Homescreen ----------
-        item { Section("Homescreen") }
-        item {
-            SliderRow("Spalten", Prefs.columns.toFloat(), 3f..7f, steps = 3, label = "${Prefs.columns}", onFinished = ::normalizeHome) {
-                Prefs.columns = it.roundToInt()
-            }
-        }
-        item {
-            SliderRow("Zeilen", Prefs.rows.toFloat(), 3f..9f, steps = 5, label = "${Prefs.rows}", onFinished = ::normalizeHome) {
-                Prefs.rows = it.roundToInt()
-            }
-        }
-        item {
-            val max = (Prefs.rows - 1).coerceAtLeast(0)
-            SliderRow(
-                "Zeilen für Uhr & Wetter (Seite 1)", Prefs.headerRows.coerceAtMost(max).toFloat(), 0f..max.toFloat(),
-                steps = (max - 1).coerceAtLeast(0), label = "${Prefs.headerRows.coerceAtMost(max)}", onFinished = ::normalizeHome,
-            ) { Prefs.headerRows = it.roundToInt() }
-        }
-        item {
-            SliderRow("Plätze im Dock", Prefs.dockSize.toFloat(), 0f..6f, steps = 5, label = if (Prefs.dockSize == 0) "aus" else "${Prefs.dockSize}", onFinished = ::normalizeHome) {
-                Prefs.dockSize = it.roundToInt()
-            }
-        }
-        item {
-            SliderRow("Icongröße", Prefs.iconSizeDp.toFloat(), 40f..72f, steps = 7, label = "${Prefs.iconSizeDp} dp") {
-                Prefs.iconSizeDp = (it / 4).roundToInt() * 4
-            }
-        }
-        item { SwitchRow("App-Namen anzeigen", null, Prefs.showLabels) { Prefs.showLabels = it } }
-        item {
-            SwitchRow("Einfarbige Icons", "Nutzt die monochromen Icons von Android", Prefs.monochromeIcons) {
-                Prefs.monochromeIcons = it
-                AppRepository.reload()
-            }
-        }
-        item { BadgeSettings() }
-        item { SwitchRow("Uhr und Datum anzeigen", null, Prefs.showClock) { Prefs.showClock = it } }
-        item {
-            Hint("Apps und Ordner verschiebst du direkt auf dem Homescreen: lange drücken und ziehen. " +
-                "App auf App ergibt einen Ordner, an den Rand ziehen wechselt die Seite.")
-        }
-
-        // ---------- Import ----------
-        item { Section("Von anderem Launcher übernehmen") }
-        item { LawnchairImportRow(apps) }
-
-        // ---------- Wetter ---------- (Index WEATHER_INDEX)
-        item { Section("Wetter") }
-        item {
-            SwitchRow("Wetter anzeigen", "Daten von Open-Meteo, ohne Konto", Prefs.weatherEnabled) {
-                Prefs.weatherEnabled = it
-                if (it) WeatherRepository.refresh(force = true)
-            }
-        }
-        item { WeatherLocationSettings() }
-        item {
-            SwitchRow("Vorhersage für die nächsten Tage", null, Prefs.showForecast) { Prefs.showForecast = it }
-        }
-        item {
-            SwitchRow("Fahrenheit statt Celsius", null, Prefs.fahrenheit) {
-                Prefs.fahrenheit = it
-                WeatherRepository.refresh(force = true)
-            }
-        }
-
-        // ---------- News ----------
-        item { Section("News (ganz links wischen)") }
-        item { SwitchRow("News-Seite anzeigen", null, Prefs.newsEnabled) { Prefs.newsEnabled = it } }
-        item { SwitchRow("Kurzbeschreibung anzeigen", null, Prefs.newsSummaries) { Prefs.newsSummaries = it } }
-        item { Sub("Quellen") }
-        feedsEditor()
-
-        // ---------- Ausgeblendet ----------
-        val hidden = apps.filter { it.key in Prefs.hiddenApps }
-        if (hidden.isNotEmpty()) {
-            item { Section("Ausgeblendete Apps") }
-            items(hidden, key = { "hidden" + it.key }) { app ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Image(app.icon, null, Modifier.size(32.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text(app.label, Modifier.weight(1f))
-                    TextButton(onClick = { Prefs.unhide(app.key) }) { Text("Einblenden") }
-                }
-            }
-        }
-
-        item {
-            Spacer(Modifier.height(32.dp))
-            Text(
-                "Tipps: Nach oben wischen öffnet alle Apps, nach unten die Benachrichtigungen. " +
-                    "Lange auf eine freie Stelle drücken für Widgets und Hintergrundbild.",
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-// Position des Abschnitts "Wetter" in der Liste (wird für den Direktsprung genutzt).
-private const val WEATHER_INDEX = 16
-
-private fun normalizeHome() = HomeStore.update { it }
+internal fun normalizeHome() = HomeStore.update { it }
 
 @Composable
-private fun DefaultLauncherCard() {
+internal fun DefaultLauncherCard() {
     val context = LocalContext.current
     val roleManager = remember { context.getSystemService(RoleManager::class.java) }
     var isDefault by remember { mutableStateOf(roleManager.isRoleHeld(RoleManager.ROLE_HOME)) }
@@ -256,7 +128,7 @@ private fun DefaultLauncherCard() {
 }
 
 @Composable
-private fun WeatherLocationSettings() {
+internal fun WeatherLocationSettings() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
@@ -326,7 +198,7 @@ private fun WeatherLocationSettings() {
     }
 }
 
-private fun LazyListScope.feedsEditor() {
+internal fun LazyListScope.feedsEditor() {
     val feeds = Prefs.feeds
     fun save(list: List<Feed>) { Prefs.feeds = list; NewsRepository.invalidate() }
 
@@ -379,28 +251,17 @@ private fun AddFeed(onAdd: (Feed) -> Unit) {
 // ---------- kleine Bausteine ----------
 
 @Composable
-private fun Section(title: String) {
-    Column {
-        Spacer(Modifier.height(24.dp))
-        HorizontalDivider()
-        Spacer(Modifier.height(16.dp))
-        Text(title, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, fontSize = 15.sp)
-        Spacer(Modifier.height(4.dp))
-    }
-}
-
-@Composable
-private fun Sub(title: String) {
+internal fun Sub(title: String) {
     Text(title, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
 }
 
 @Composable
-private fun Hint(text: String) {
+internal fun Hint(text: String) {
     Text(text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
-private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -414,7 +275,7 @@ private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChan
 }
 
 @Composable
-private fun SliderRow(
+internal fun SliderRow(
     title: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
