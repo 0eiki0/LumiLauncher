@@ -74,6 +74,7 @@ import com.minimal.launcher.update.UpdateState
 import com.minimal.launcher.update.Updater
 import com.minimal.launcher.weather.WeatherRepository
 import kotlin.math.roundToInt
+import com.minimal.launcher.ui.isBlurSupported
 
 /** Unterseiten der Einstellungen. */
 enum class SettingsPage(val title: String, val icon: ImageVector) {
@@ -364,6 +365,11 @@ private fun LazyListScope.homePage() {
         }
     }
     item {
+        Card("Glas-Effekt") {
+            BlurSlider("Unschärfe hinter Menüs und Ordnern", Prefs.glassBlur) { Prefs.glassBlur = it }
+        }
+    }
+    item {
         Card {
             Hint(
                 "Apps und Ordner verschiebst du direkt auf dem Homescreen: lange drücken und ziehen. " +
@@ -457,11 +463,48 @@ private fun LazyListScope.newsPage() {
     item {
         Card {
             SwitchRow("News-Seite anzeigen", "Ganz links vom Homescreen", Prefs.newsEnabled) { Prefs.newsEnabled = it }
+        }
+    }
+    item {
+        Card("Anzeige") {
+            SwitchRow(
+                "Nur neue Beiträge zeigen",
+                "Beiträge, die du schon gesehen hast, sind unter „Alle“ zu finden",
+                Prefs.newsOnlyUnseen,
+            ) { Prefs.newsOnlyUnseen = it }
+            SwitchRow("Titelbilder anzeigen", "Werden aus den Feeds geladen", Prefs.newsImages) { Prefs.newsImages = it }
             SwitchRow("Kurzbeschreibung anzeigen", null, Prefs.newsSummaries) { Prefs.newsSummaries = it }
+        }
+    }
+    item {
+        Card("Beiträge öffnen") {
+            SwitchRow(
+                "Im Fenster über dem Launcher",
+                "Fährt von unten hoch, lässt sich größer ziehen oder wegwischen. Aus: im ganzen Browser.",
+                Prefs.newsInSheet,
+            ) { Prefs.newsInSheet = it }
+        }
+    }
+    item {
+        Card("Hintergrund") {
+            BlurSlider("Unschärfe des Hintergrundbilds", Prefs.newsBlur) { Prefs.newsBlur = it }
         }
     }
     item { Sub("Quellen") }
     feedsEditor()
+}
+
+/** Regler für die Stärke der Unschärfe, mit Hinweis, falls Android sie gerade abgeschaltet hat. */
+@Composable
+private fun BlurSlider(title: String, value: Int, onChange: (Int) -> Unit) {
+    val context = LocalContext.current
+    SliderRow(title, value.toFloat(), 0f..100f, steps = 9, label = if (value == 0) "aus" else "$value %") {
+        onChange((it / 10).roundToInt() * 10)
+    }
+    if (!isBlurSupported(context)) {
+        Hint("Android hat Unschärfe gerade ausgeschaltet, z. B. im Energiesparmodus. Dann wird nur abgedunkelt.")
+        Spacer(Modifier.height(8.dp))
+    }
 }
 
 private fun LazyListScope.hiddenPage() {

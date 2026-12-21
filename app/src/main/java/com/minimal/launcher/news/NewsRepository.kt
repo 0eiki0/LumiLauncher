@@ -31,7 +31,11 @@ data class Article(
     val source: String,
     val published: Instant?,
     val summary: String,
-)
+    val imageUrl: String? = null,
+) {
+    /** Eindeutige Kennung, auch für "schon gesehen". */
+    val id: String get() = link.ifEmpty { "$source|$title" }
+}
 
 data class NewsState(
     val articles: List<Article> = emptyList(),
@@ -62,6 +66,9 @@ object NewsRepository {
 
     fun invalidate() = _state.update { it.copy(updatedAt = 0) }
 
+    /** Nur für Tests. */
+    internal fun setStateForTest(state: NewsState) { _state.value = state }
+
     fun refresh(force: Boolean = false) {
         val s = _state.value
         if (s.loading) return
@@ -71,7 +78,7 @@ object NewsRepository {
             val feeds = Prefs.feeds.filter { it.enabled }
             val results = feeds.map { feed -> async { runCatching { fetch(feed) } } }.awaitAll()
             val articles = results.flatMap { it.getOrDefault(emptyList()) }
-                .distinctBy { it.link.ifEmpty { it.title } }
+                .distinctBy { it.id }
                 .sortedByDescending { it.published ?: Instant.EPOCH }
                 .take(150)
             val failed = feeds.zip(results).filter { it.second.isFailure }.map { it.first.name }
@@ -89,7 +96,8 @@ object NewsRepository {
 
         val out = mutableListOf<Article>()
         var inItem = false
-        var title = ""; var link = ""; var guid = ""; var summary = ""
+        var title = ""; var link = ""; var guid = ""; var summary = ""; var content = ""
+        var image: String? = null
         var date: Instant? = null
 
         var ev = p.eventType
@@ -98,7 +106,7 @@ object NewsRepository {
                 val name = p.name.lowercase()
                 if (name == "item" || name == "entry") {
                     inItem = true
-                    title = ""; link = ""; guid = ""; summary = ""; date = null
+                    title = ""; link = ""; guid = ""; summary = ""; content = ""; image = null; date = null
                 } else if (inItem) {
                     when (name) {
                         "title" -> title = readText(p)
@@ -116,6 +124,24 @@ object NewsRepository {
                         "published", "pubdate" -> parseDate(readText(p))?.let { date = it }
                         "updated", "dc:date" -> parseDate(readText(p))?.let { if (date == null) date = it }
                         "description", "summary" -> { val t = readText(p); if (summary.isEmpty()) summary = t }
+                        "content:encoded", "content" -> {
+                            val type = p.getAttributeValue(null, "type")
+                            if (type == null || type.contains("html") || type == "text") content = readText(p)
+                        }
+                        "media:thumbnail" -> p.getAttributeValue(null, "url")?.let { if (image == null) image = it }
+                        "media:content" -> {
+                            val url = p.getAttributeValue(null, "url")
+                            val medium = p.getAttributeValue(null, "medium")
+                            val type = p.getAttributeValue(null, "type")
+                            if (url != null && (medium == "image" || type?.startsWith("image") == true || (medium == null && type == null && looksLikeImage(url)))) {
+                                image = image ?: url
+                            }
+                        }
+                        "enclosure" -> {
+                            val url = p.getAttributeValue(null, "url") ?: p.getAttributeValue(null, "href")
+                            val type = p.getAttributeValue(null, "type")
+                            if (url != null && (type?.startsWith("image") == true || (type == null && looksLikeImage(url)))) image = image ?: url
+                        }
                     }
                 }
             } else if (ev == XmlPullParser.END_TAG && inItem) {
@@ -130,6 +156,7 @@ object NewsRepository {
                             source = source,
                             published = date,
                             summary = clean(summary).take(280),
+                            imageUrl = (image ?: firstImage(content) ?: firstImage(summary))?.let(::absolute),
                         )
                     }
                 }
@@ -153,6 +180,18 @@ object NewsRepository {
         }
         return sb.toString()
     }
+
+    private val imgSrc = Regex("""<img[^>]+src\s*=\s*["']([^"']+)["'][^>]*>""", RegexOption.IGNORE_CASE)
+    private val tinySize = Regex("""(width|height)\s*=\s*["']?1["'\s>]""", RegexOption.IGNORE_CASE)
+
+    /** Erstes echtes Bild aus HTML (ohne 1×1-Zählpixel). */
+    internal fun firstImage(html: String): String? =
+        imgSrc.findAll(html).firstOrNull { !tinySize.containsMatchIn(it.value) }?.groupValues?.get(1)?.replace("&amp;", "&")
+
+    private fun looksLikeImage(url: String) =
+        url.substringBefore('?').lowercase().let { u -> listOf(".jpg", ".jpeg", ".png", ".webp", ".gif").any { u.endsWith(it) } }
+
+    private fun absolute(url: String) = if (url.startsWith("//")) "https:$url" else url
 
     private fun clean(html: String): String {
         if (html.isBlank()) return ""

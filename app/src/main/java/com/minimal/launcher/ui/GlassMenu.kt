@@ -1,5 +1,6 @@
 package com.minimal.launcher.ui
 
+import com.minimal.launcher.Prefs
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.view.WindowManager
@@ -114,7 +115,8 @@ fun GlassLayer(
         val activity = parentView.context.findActivity()
         val dialog = GlassDialog(activity) { currentDismiss() }
         val window = dialog.window!!
-        val blur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && window.windowManager.isCrossWindowBlurEnabled
+        val blur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && window.windowManager.isCrossWindowBlurEnabled && Prefs.glassBlur > 0
+        val radius = blurRadius * Prefs.glassBlur / 50
         window.setupFullScreenGlass(blur)
         // Compose im Dialog-Fenster an Lebenszyklus und Theme des Launchers hängen
         window.decorView.setViewTreeLifecycleOwner(activity)
@@ -137,7 +139,7 @@ fun GlassLayer(
                         val p = step / 10f
                         window.attributes = window.attributes.apply {
                             dimAmount = (if (blur) dim else dim + 0.2f) * p
-                            if (blur) blurBehindRadius = (blurRadius * p).roundToInt()
+                            if (blur) blurBehindRadius = (radius * p).roundToInt()
                         }
                     }
                 }

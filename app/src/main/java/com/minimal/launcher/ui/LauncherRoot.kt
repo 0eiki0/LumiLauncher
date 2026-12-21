@@ -1,5 +1,9 @@
 package com.minimal.launcher.ui
 
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.compose.runtime.snapshotFlow
+import android.app.Activity
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -95,6 +99,18 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
         val scope = rememberCoroutineScope()
         val drag = remember(pagerState) { DragController(dragState, geometry) { pagerState.currentPage - offset } }
         drag.onExternalDragFinished = { drawerOpen = false }
+
+        // Hintergrundbild auf der News-Seite weichzeichnen, je weiter man hineinwischt.
+        val activity = context as? Activity
+        LaunchedEffect(pagerState, newsEnabled) {
+            if (activity == null || !isBlurSupported(activity)) return@LaunchedEffect
+            snapshotFlow {
+                if (!newsEnabled) 0f
+                else (1f - (pagerState.currentPage + pagerState.currentPageOffsetFraction)).coerceIn(0f, 1f) * Prefs.newsBlur / 100f
+            }.map { (it * NEWS_BLUR_MAX_PX / 8).roundToInt() * 8 }
+                .distinctUntilChanged()
+                .collect { activity.setWallpaperBlur(it) }
+        }
 
         LaunchedEffect(Unit) {
             homePressed.collect {

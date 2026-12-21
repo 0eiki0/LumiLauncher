@@ -62,6 +62,14 @@ object Prefs {
     // News
     var newsEnabled by boolPref("news", true)
     var newsSummaries by boolPref("news_summary", true)
+    var newsOnlyUnseen by boolPref("news_only_unseen", true)
+    var newsImages by boolPref("news_images", true)
+    /** Beiträge in einem Fenster über dem Launcher öffnen statt im ganzen Browser */
+    var newsInSheet by boolPref("news_sheet", true)
+    /** Unschärfe des Hintergrunds auf der News-Seite, 0–100 */
+    var newsBlur by intPref("news_blur", 50)
+    /** Unschärfe hinter Menüs und Ordnern, 0–100 */
+    var glassBlur by intPref("glass_blur", 50)
     private var feedsJson by stringPref("feeds", "")
 
     // Widgets

@@ -13,6 +13,10 @@ Ein minimalistischer Android-Launcher für das Pixel 10 (Android 13 oder neuer),
 - **Wetter-Widget:** aktuelle Temperatur, Zustand, gefühlte Temperatur und eine 5-Tage-Vorhersage. Die Daten kommen von Open-Meteo (kostenlos, ohne Konto). Als Ort dient entweder ein fest gewählter Ort oder der ungefähre Standort.
 - **Echte Android-Widgets:** jedes installierte Widget lässt sich hinzufügen, z. B. Kalender, Google-Wetter oder Musik. Im Bearbeiten-Modus kannst du Widgets verschieben, in der Höhe ändern und entfernen.
 - **News-Seite ganz links:** Schlagzeilen aus RSS-/Atom-Feeds, nach Zeit sortiert, mit Filter nach Quelle. Zum Aktualisieren nach unten ziehen. Voreingestellt sind Tagesschau, SPIEGEL und heise. Weitere Vorschläge sind ZEIT, FAZ, SZ, golem, t3n und BBC, und eigene Feed-URLs sind möglich.
+  - **Neu / Alle:** Standardmäßig zeigt die Seite nur Beiträge, die du noch nicht gesehen hast. Als gesehen gilt ein Beitrag, der beim Verlassen der Seite auf dem Bildschirm war, oder den du geöffnet hast. Mit „Alle“ siehst du wieder alles, gelesene Beiträge sind dann abgeblendet.
+  - **Titelbilder:** aus den Feeds (media:thumbnail, enclosure oder erstes Bild im Inhalt), der neueste Beitrag mit Bild erscheint groß.
+  - **Lesen im Fenster:** Beiträge öffnen sich als Fenster über dem Launcher (Chrome Custom Tab, nach oben ziehbar). Ohne Chrome oder wenn abgeschaltet, öffnet sich der normale Browser.
+  - **Unschärfe:** wie stark das Hintergrundbild hinter der News-Seite und hinter Menüs/Ordnern weichgezeichnet wird, ist unter *Lumi-Einstellungen* einstellbar.
 - **App-Drawer:** nach oben wischen zeigt alle Apps, mit lokaler Suche (keine Google-Suche). Enter startet den ersten Treffer. Apps lassen sich direkt aus dem Drawer auf den Homescreen ziehen.
 - **Benachrichtigungen am Icon:** ein Punkt oder die Anzahl offener Benachrichtigungen, auch an Ordnern (Summe). Farbe und Stil einstellbar unter *Lumi-Einstellungen → App-Symbole* (Farbe des App-Icons, Systemfarbe, Vorgaben oder eigene Farbe). Braucht einmalig den Benachrichtigungszugriff. Bei nicht aus dem Play Store installierten Apps verlangt Android vorher unter *App-Info → ⋮ → Eingeschränkte Einstellungen zulassen* eine Freigabe.
 - **Apps umbenennen:** lange auf eine App drücken → „Umbenennen“. Der eigene Name gilt überall (Homescreen, Ordner, Drawer, Suche); „Zurücksetzen“ stellt den Originalnamen wieder her. Eigene Namen aus Lawnchair werden beim Import übernommen.
@@ -90,7 +94,7 @@ app/src/main/java/com/minimal/launcher/
   apps/AppRepository.kt    installierte Apps, Icons, Shortcuts
   home/                    Raster-Modell (Seiten, Dock, Ordner), Speicherung, Lawnchair-Import
   weather/                 Open-Meteo-Wetter, Ortssuche, Standort
-  news/                    RSS-/Atom-Parser und Feed-Verwaltung
+  news/                    RSS-/Atom-Parser, Feeds, Titelbilder, Gesehen-Liste, Lese-Fenster
   widgets/                 Android-Widget-Host (AppWidgetHost)
   ui/                      Homescreen, Drawer, News, Wetter, Widgets
   settings/                Einstellungs-Activity

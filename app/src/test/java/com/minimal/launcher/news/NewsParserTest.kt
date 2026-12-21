@@ -91,3 +91,26 @@ class NewsParserTest {
         assertTrue(NewsRepository.parseDate("kein Datum") == null)
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class NewsImageParserTest {
+    @Test
+    fun findsTitleImages() {
+        val xml = """<?xml version="1.0"?>
+            <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+            <channel>
+              <item><title>Mit Thumbnail</title><link>https://a/1</link><media:thumbnail url="https://img/1.jpg"/></item>
+              <item><title>Mit Enclosure</title><link>https://a/2</link><enclosure url="https://img/2.jpg" type="image/jpeg" length="1"/></item>
+              <item><title>Bild im Inhalt</title><link>https://a/3</link>
+                <content:encoded><![CDATA[<img src="https://track/px.gif" width="1" height="1"><p><img src="//img/3.jpg?w=600&amp;h=300"></p>]]></content:encoded></item>
+              <item><title>Ohne Bild</title><link>https://a/4</link><description>Text</description></item>
+              <item><title>Audio</title><link>https://a/5</link><enclosure url="https://a/5.mp3" type="audio/mpeg"/></item>
+            </channel></rss>"""
+        val a = NewsRepository.parse(xml.toByteArray(), "Test")
+        assertEquals(
+            listOf("https://img/1.jpg", "https://img/2.jpg", "https://img/3.jpg?w=600&h=300", null, null),
+            a.map { it.imageUrl },
+        )
+    }
+}
