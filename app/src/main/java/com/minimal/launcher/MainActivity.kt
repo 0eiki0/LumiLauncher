@@ -50,7 +50,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         homeTracker.onResume()
         WeatherRepository.refresh()
-        if (Prefs.newsEnabled) NewsRepository.refresh()
+        // News lädt sonst erst, wenn man die Seite öffnet. Vorab nur im WLAN und ohne Energiesparmodus.
+        if (Prefs.newsEnabled && Power.cheapToPrefetch(this)) NewsRepository.refresh()
         Updater.onHomeVisible()
     }
 

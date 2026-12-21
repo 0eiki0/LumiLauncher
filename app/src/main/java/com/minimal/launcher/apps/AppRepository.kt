@@ -51,6 +51,13 @@ object AppRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var loadJob: Job? = null
 
+    /**
+     * Fertig gezeichnete Icons, damit bei einem App-Update nicht alle Icons neu gezeichnet werden.
+     * Schlüssel: App-Schlüssel; ungültig, sobald sich ihr Paket ändert oder der Icon-Stil wechselt.
+     */
+    private val iconCache = java.util.concurrent.ConcurrentHashMap<String, ImageBitmap>()
+    @Volatile private var iconCacheMono: Boolean? = null
+
     private val _apps = MutableStateFlow<List<AppEntry>>(emptyList())
     val apps: StateFlow<List<AppEntry>> = _apps
 
@@ -63,12 +70,12 @@ object AppRepository {
                 if (packageName != null && user != null) {
                     HomeStore.removePackage(packageName, userManager.getSerialNumberForUser(user))
                 }
-                reload()
+                changed(packageName, user)
             }
-            override fun onPackageAdded(packageName: String?, user: UserHandle?) = reload()
-            override fun onPackageChanged(packageName: String?, user: UserHandle?) = reload()
-            override fun onPackagesAvailable(p: Array<out String>?, u: UserHandle?, r: Boolean) = reload()
-            override fun onPackagesUnavailable(p: Array<out String>?, u: UserHandle?, r: Boolean) = reload()
+            override fun onPackageAdded(packageName: String?, user: UserHandle?) = changed(packageName, user)
+            override fun onPackageChanged(packageName: String?, user: UserHandle?) = changed(packageName, user)
+            override fun onPackagesAvailable(p: Array<out String>?, u: UserHandle?, r: Boolean) { p?.forEach { changed(it, u) } }
+            override fun onPackagesUnavailable(p: Array<out String>?, u: UserHandle?, r: Boolean) { p?.forEach { changed(it, u) } }
         }, Handler(Looper.getMainLooper()))
         reload()
     }
@@ -99,9 +106,25 @@ object AppRepository {
             .sortedWith(compareBy(collator) { it.label })
     }
 
-    fun reload() {
+    /** Ein Paket hat sich geändert: nur dessen Icons neu zeichnen. */
+    private fun changed(packageName: String?, user: UserHandle?) {
+        if (packageName != null) {
+            val serial = user?.let { runCatching { userManager.getSerialNumberForUser(it) }.getOrNull() }
+            iconCache.keys.removeIf { k -> k.substringBefore('/') == packageName && (serial == null || k.endsWith("#$serial")) }
+        } else {
+            iconCache.clear()
+        }
+        reload(debounce = true)
+    }
+
+    /**
+     * Lädt die App-Liste neu. [debounce]: kurz warten, damit z. B. viele App-Updates hintereinander
+     * (nachts im Play Store) nur einmal neu laden.
+     */
+    fun reload(debounce: Boolean = false) {
         loadJob?.cancel()
         loadJob = scope.launch {
+            if (debounce) kotlinx.coroutines.delay(800)
             val list = withLabels(load())
             _apps.value = list
             if (!Prefs.homeInitialized && list.isNotEmpty()) {
@@ -112,6 +135,7 @@ object AppRepository {
 
     private fun load(): List<AppEntry> {
         val mono = Prefs.monochromeIcons
+        if (iconCacheMono != mono) { iconCache.clear(); iconCacheMono = mono }
         val me = Process.myUserHandle()
         return launcherApps.profiles.flatMap { user ->
             if (user != me && runCatching { userManager.isQuietModeEnabled(user) }.getOrDefault(false)) {
@@ -120,13 +144,14 @@ object AppRepository {
             val serial = userManager.getSerialNumberForUser(user)
             launcherApps.getActivityList(null, user).mapNotNull { info ->
                 runCatching {
+                    val key = "${info.componentName.flattenToShortString()}#$serial"
                     AppEntry(
-                        key = "${info.componentName.flattenToShortString()}#$serial",
+                        key = key,
                         label = info.label.toString(),
                         packageName = info.componentName.packageName,
                         component = info.componentName,
                         user = user,
-                        icon = renderIcon(info, ICON_PX, mono),
+                        icon = iconCache.getOrPut(key) { renderIcon(info, ICON_PX, mono) },
                         isWork = user != me,
                     )
                 }.getOrNull()

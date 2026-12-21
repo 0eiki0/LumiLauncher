@@ -51,6 +51,9 @@ sealed interface UpdateState {
  */
 object Updater {
     private const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
+    /** Nach einem Fehler (z. B. offline) erst nach dieser Zeit erneut versuchen. */
+    private const val RETRY_AFTER_ERROR_MS = 30 * 60 * 1000L
+    @Volatile private var lastFailure = 0L
     private const val ACTION_STATUS = "com.minimal.launcher.UPDATE_STATUS"
 
     var state by mutableStateOf<UpdateState>(UpdateState.Idle)
@@ -76,10 +79,12 @@ object Updater {
             is UpdateState.NeedsConfirmation -> if (s.permissionFor != null && canInstall()) {
                 install(UpdateState.Ready(s.release, s.permissionFor))
             }
-            is UpdateState.Idle, is UpdateState.UpToDate, is UpdateState.Failed ->
-                if (Prefs.autoUpdate && System.currentTimeMillis() - Prefs.lastUpdateCheck > CHECK_INTERVAL_MS) {
+            is UpdateState.Idle, is UpdateState.UpToDate, is UpdateState.Failed -> {
+                val now = System.currentTimeMillis()
+                if (Prefs.autoUpdate && now - Prefs.lastUpdateCheck > CHECK_INTERVAL_MS && now - lastFailure > RETRY_AFTER_ERROR_MS) {
                     check(auto = true)
                 }
+            }
             else -> Unit
         }
     }
@@ -104,6 +109,7 @@ object Updater {
                     UpdateState.UpToDate
                 }
             } catch (e: Exception) {
+                lastFailure = System.currentTimeMillis()
                 UpdateState.Failed("Prüfen fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}")
             }
             val s = state
@@ -130,6 +136,7 @@ object Updater {
             verify(file)
             UpdateState.Ready(release, file)
         } catch (e: Exception) {
+            lastFailure = System.currentTimeMillis()
             UpdateState.Failed("Download fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}")
         }
     }

@@ -19,27 +19,39 @@ import com.minimal.launcher.Prefs
  */
 object ArticleViewer {
     private var session: CustomTabsSession? = null
-    private var client: CustomTabsClient? = null
-    private var bound = false
+    private var connection: CustomTabsServiceConnection? = null
+    private lateinit var app: Context
 
-    fun init(context: Context) = connect(context.applicationContext)
+    fun init(context: Context) { app = context.applicationContext }
 
-    private fun connect(context: Context) {
-        if (bound) return
-        val pkg = CustomTabsClient.getPackageName(context, null) ?: return
-        bound = runCatching {
-            CustomTabsClient.bindCustomTabsService(context, pkg, object : CustomTabsServiceConnection() {
-                override fun onCustomTabsServiceConnected(name: ComponentName, c: CustomTabsClient) {
-                    client = c
-                    c.warmup(0)
-                    session = c.newSession(null)
-                }
+    /**
+     * Verbindung zum Browser nur, solange die News-Seite zu sehen ist. Eine dauerhafte Verbindung
+     * würde den Browser ständig im Hintergrund am Leben halten (Speicher und Akku).
+     */
+    fun setActive(active: Boolean) {
+        if (active && Prefs.newsInSheet) connect() else disconnect()
+    }
 
-                override fun onServiceDisconnected(name: ComponentName?) {
-                    client = null; session = null; bound = false
-                }
-            })
-        }.getOrDefault(false)
+    private fun connect() {
+        if (connection != null) return
+        val pkg = CustomTabsClient.getPackageName(app, null) ?: return
+        val conn = object : CustomTabsServiceConnection() {
+            override fun onCustomTabsServiceConnected(name: ComponentName, c: CustomTabsClient) {
+                c.warmup(0)
+                session = c.newSession(null)
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                session = null
+            }
+        }
+        if (runCatching { CustomTabsClient.bindCustomTabsService(app, pkg, conn) }.getOrDefault(false)) connection = conn
+    }
+
+    private fun disconnect() {
+        connection?.let { runCatching { app.unbindService(it) } }
+        connection = null
+        session = null
     }
 
     /** Bereitet die Seite schon vor, z. B. wenn der Finger auf dem Beitrag liegt. */
@@ -49,15 +61,15 @@ object ArticleViewer {
 
     fun open(activity: Activity, url: String) {
         val uri = Uri.parse(url)
-        val s = session
-        if (!Prefs.newsInSheet || s == null) {
-            if (s == null) connect(activity.applicationContext)
+        if (!Prefs.newsInSheet || CustomTabsClient.getPackageName(activity, null) == null) {
             openInBrowser(activity, uri)
             return
         }
         val height = (activity.resources.displayMetrics.heightPixels * 0.88f).toInt()
         val dark = CustomTabColorSchemeParams.Builder().setToolbarColor(0xFF1E1F24.toInt()).build()
-        val tab = CustomTabsIntent.Builder(s)
+        // Ohne fertige Verbindung geht es auch: das Fenster braucht nur den Start "mit Ergebnis".
+        val builder = session?.let { CustomTabsIntent.Builder(it) } ?: CustomTabsIntent.Builder()
+        val tab = builder
             .setInitialActivityHeightPx(height, CustomTabsIntent.ACTIVITY_HEIGHT_ADJUSTABLE)
             .setToolbarCornerRadiusDp(24)
             .setShowTitle(true)

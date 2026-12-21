@@ -71,9 +71,15 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import kotlin.math.roundToInt
 
 /** Merkt sich, wo ein Element auf dem Bildschirm liegt, damit das Menü daneben erscheint. */
+/**
+ * Wo das Element sitzt, zu dem ein Menü gehört. Merkt sich nur die Layout-Koordinaten und rechnet
+ * die Position erst aus, wenn das Menü aufgeht – sonst würde beim Wischen jedes Icon in jedem Bild
+ * seine Position neu speichern.
+ */
 class MenuAnchor {
-    var bounds by mutableStateOf(Rect.Zero)
-    fun update(coords: LayoutCoordinates) { bounds = coords.boundsInWindow() }
+    private var coords: LayoutCoordinates? = null
+    fun update(c: LayoutCoordinates) { coords = c }
+    val bounds: Rect get() = coords?.takeIf { it.isAttached }?.boundsInWindow() ?: Rect.Zero
 }
 
 val GlassShape = RoundedCornerShape(24.dp)

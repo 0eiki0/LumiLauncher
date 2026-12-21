@@ -1,25 +1,38 @@
 package com.minimal.launcher.notifications
 
 import android.app.Notification
+import android.os.Handler
+import android.os.Looper
 import android.os.UserManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
 /** Liest die offenen Benachrichtigungen, um Punkte bzw. Zahlen an den App-Icons anzuzeigen. */
 class BadgeService : NotificationListenerService() {
+    private val handler = Handler(Looper.getMainLooper())
+    private val runRefresh = Runnable { refresh() }
+
     override fun onListenerConnected() {
         Badges.connected = true
         refresh()
     }
 
     override fun onListenerDisconnected() {
+        handler.removeCallbacks(runRefresh)
         Badges.connected = false
         Badges.counts = emptyMap()
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification?, rankingMap: RankingMap?) = refresh()
-    override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: RankingMap?) = refresh()
-    override fun onNotificationRankingUpdate(rankingMap: RankingMap?) = refresh()
+    // Fortschritts-Benachrichtigungen (Downloads, Navigation …) melden sich mehrmals pro Sekunde.
+    // Darum Ereignisse kurz sammeln und nur einmal zählen.
+    override fun onNotificationPosted(sbn: StatusBarNotification?, rankingMap: RankingMap?) = schedule()
+    override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: RankingMap?) = schedule()
+    override fun onNotificationRankingUpdate(rankingMap: RankingMap?) = schedule()
+
+    private fun schedule() {
+        if (handler.hasCallbacks(runRefresh)) return
+        handler.postDelayed(runRefresh, 300)
+    }
 
     private fun refresh() {
         val active = runCatching { activeNotifications }.getOrNull() ?: return
@@ -38,6 +51,8 @@ class BadgeService : NotificationListenerService() {
                 canShowBadge = ranking?.let { if (it.getRanking(sbn.key, r)) r.canShowBadge() else true } ?: true,
             )
         }
-        Badges.counts = Badges.count(entries)
+        val counts = Badges.count(entries)
+        // Nur bei echter Änderung neu zeichnen
+        if (counts != Badges.counts) Badges.counts = counts
     }
 }

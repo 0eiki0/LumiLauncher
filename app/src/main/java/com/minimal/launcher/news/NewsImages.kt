@@ -15,7 +15,10 @@ import java.security.MessageDigest
 
 /** Lädt Titelbilder der Nachrichten, verkleinert sie und hält sie im Speicher und auf der Platte vor. */
 object NewsImages {
-    private val memory = LruCache<String, ImageBitmap>(60)
+    /** Höchstens ca. 24 MB Bilder im Speicher (nach Größe, nicht nach Anzahl). */
+    private val memory = object : LruCache<String, ImageBitmap>(24 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
+    }
     private val parallel = Semaphore(4)
     private lateinit var dir: File
     private const val MAX_FILES = 400

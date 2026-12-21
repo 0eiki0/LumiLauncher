@@ -63,6 +63,11 @@ object WeatherRepository {
     internal fun setStateForTest(state: WeatherState) { _state.value = state }
 
     private const val MAX_AGE_MS = 30 * 60 * 1000L
+    /** Nach einem Fehler (z. B. kein Netz) nicht bei jedem Zurückkehren zum Homescreen erneut versuchen. */
+    private const val RETRY_AFTER_ERROR_MS = 10 * 60 * 1000L
+    /** Ein Standort, der jünger ist, reicht fürs Wetter (spart eine neue Ortung). */
+    private const val LOCATION_MAX_AGE_MS = 30 * 60 * 1000L
+    @Volatile private var lastAttempt = 0L
 
     fun init(context: Context) {
         appContext = context.applicationContext
@@ -82,7 +87,10 @@ object WeatherRepository {
     private suspend fun doRefresh(force: Boolean) = mutex.withLock {
         if (!Prefs.weatherEnabled) return@withLock
         val current = _state.value.weather
-        if (!force && current != null && System.currentTimeMillis() - current.fetchedAt < MAX_AGE_MS) return@withLock
+        val now0 = System.currentTimeMillis()
+        if (!force && current != null && now0 - current.fetchedAt < MAX_AGE_MS) return@withLock
+        if (!force && _state.value.error != null && now0 - lastAttempt < RETRY_AFTER_ERROR_MS) return@withLock
+        lastAttempt = now0
 
         _state.update { it.copy(loading = true, error = null) }
         try {
@@ -158,16 +166,23 @@ object WeatherRepository {
         val lm = appContext.getSystemService(LocationManager::class.java) ?: return null
         val provider = listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
             .firstOrNull { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) } ?: return null
+        // Ein aktueller Standort aus dem Speicher reicht – dann wird gar nicht neu geortet.
+        val last = runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
+        if (last != null && System.currentTimeMillis() - last.time < LOCATION_MAX_AGE_MS) return last
+        val request = android.location.LocationRequest.Builder(0)
+            .setQuality(android.location.LocationRequest.QUALITY_LOW_POWER)
+            .setDurationMillis(8_000)
+            .build()
         val fresh = withTimeoutOrNull(8_000) {
             suspendCancellableCoroutine<Location?> { cont ->
                 val signal = CancellationSignal()
                 cont.invokeOnCancellation { signal.cancel() }
                 runCatching {
-                    lm.getCurrentLocation(provider, signal, appContext.mainExecutor) { if (cont.isActive) cont.resume(it) }
+                    lm.getCurrentLocation(provider, request, signal, appContext.mainExecutor) { if (cont.isActive) cont.resume(it) }
                 }.onFailure { if (cont.isActive) cont.resume(null) }
             }
         }
-        return fresh ?: runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
+        return fresh ?: last
     }
 
     private suspend fun reverseGeocode(loc: Location): String? {

@@ -51,8 +51,11 @@ fun rememberVpnInfo(): VpnInfo? {
     val info by produceState<VpnInfo?>(null, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                value = withContext(Dispatchers.IO) { meter.apply(VpnStatus.read(context)) }
-                delay(2_000)
+                val info = withContext(Dispatchers.IO) { meter.apply(VpnStatus.read(context)) }
+                value = info
+                // Datenrate nur bei stehender Verbindung im 2-s-Takt, sonst und im Energiesparmodus seltener
+                val connected = info.state == VpnState.PROTECTED || info.state == VpnState.PARTIAL
+                delay(if (connected && !com.minimal.launcher.Power.saving(context)) 2_000 else 5_000)
             }
         }
     }

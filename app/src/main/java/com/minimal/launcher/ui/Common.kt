@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.minimal.launcher.notifications.Badges
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -126,7 +127,7 @@ fun AppIcon(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .onGloballyPositioned(anchor::update)
+            .onPlaced(anchor::update)
             .itemGestures(
                 key = app.key,
                 onTap = { AppRepository.launch(app); onLaunched() },

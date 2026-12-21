@@ -54,6 +54,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -292,9 +293,9 @@ private fun HomeItemView(
     Column(
         Modifier
             .graphicsLayer { alpha = if (isDragged) 0.25f else 1f }
-            .onGloballyPositioned { c ->
+            .onPlaced { c ->
                 anchor.update(c)
-                if (item is FolderItem) FolderAnchors.bounds[item.id] = anchor.bounds
+                if (item is FolderItem) FolderAnchors.anchors[item.id] = anchor
             }
             .itemGestures(
                 key = item.id to placed.loc,

@@ -167,7 +167,7 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
         Box(Modifier.fillMaxSize().onSizeChanged { rootWidthPx = it.width }) {
             HorizontalPager(
                 state = pagerState,
-                beyondViewportPageCount = 8,
+                beyondViewportPageCount = 1,
                 userScrollEnabled = !dragState.active,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->

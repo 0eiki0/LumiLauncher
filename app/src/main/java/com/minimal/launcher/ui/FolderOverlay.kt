@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.boundsInWindow
@@ -50,7 +49,9 @@ import com.minimal.launcher.home.HomeStore
 
 /** Position der Ordner-Icons, damit der Ordner aus seinem Icon heraus aufgeht. */
 object FolderAnchors {
-    val bounds = mutableStateMapOf<String, Rect>()
+    /** Ordner-ID → Anker des Icons (Position wird erst beim Öffnen ausgerechnet). */
+    val anchors = HashMap<String, MenuAnchor>()
+    fun bounds(id: String): Rect? = anchors[id]?.bounds?.takeIf { it != Rect.Zero }
 }
 
 /**
@@ -65,7 +66,7 @@ fun FolderOverlay(folder: FolderItem?, apps: Map<String, AppEntry>, onClose: () 
 
     GlassLayer(visible = folder != null, onDismiss = onClose, blurRadius = 48, dim = 0.18f) { transition, blur ->
         var panelBounds by remember { mutableStateOf(Rect.Zero) }
-        val icon = FolderAnchors.bounds[current.id]
+        val icon = remember(current.id) { FolderAnchors.bounds(current.id) }
         val origin = if (icon != null && panelBounds.width > 0f) {
             TransformOrigin(
                 (icon.center.x - panelBounds.left) / panelBounds.width,
