@@ -34,6 +34,7 @@ Ein minimalistischer Android-Launcher für das Pixel 10 (Android 13 oder neuer),
 | Lange auf freie Fläche drücken | Widget hinzufügen / Widgets bearbeiten / Hintergrund / Einstellungen |
 | Lange auf App/Ordner drücken | Menü (Shortcuts, umbenennen, entfernen, App-Info, Ordner auflösen) |
 | Lange drücken und ziehen | Verschieben; auf eine App = Ordner; an den Rand = Seite wechseln |
+| Im Ordner lange drücken und ziehen | Ordner blendet sich aus, App an beliebige Stelle legen |
 | Lange auf App drücken (Drawer) | Shortcuts, zum Homescreen, umbenennen, ausblenden, deinstallieren |
 | Im Drawer lange drücken und ziehen | Drawer schließt sich, App an beliebige Stelle, in einen Ordner oder ins Dock legen |
 | Auf die Uhr tippen | Wecker |

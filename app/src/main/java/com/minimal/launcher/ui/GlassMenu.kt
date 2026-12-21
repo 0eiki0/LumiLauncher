@@ -1,5 +1,7 @@
 package com.minimal.launcher.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
 import kotlinx.coroutines.flow.drop
 import com.minimal.launcher.Prefs
 import android.graphics.drawable.ColorDrawable
@@ -107,6 +109,8 @@ fun GlassLayer(
     onDismiss: () -> Unit,
     blurRadius: Int = 40,
     dim: Float = 0.12f,
+    /** Blendet die Ebene aus, ohne sie zu schließen: so läuft die Zieh-Geste darin weiter. */
+    hidden: () -> Boolean = { false },
     content: @Composable BoxScope.(transition: Transition<Boolean>, blur: Boolean) -> Unit,
 ) {
     val state = remember { MutableTransitionState(false) }
@@ -138,10 +142,11 @@ fun GlassLayer(
                     transitionSpec = { tween(if (targetState) ENTER_MS else EXIT_MS, easing = EnterEasing) },
                     label = "progress",
                 ) { if (it) 1f else 0f }
+                val shown by animateFloatAsState(if (hidden()) 0f else 1f, tween(EXIT_MS), label = "hidden")
                 // Unschärfe und Abdunklung mitlaufen lassen, in kleinen Schritten
                 LaunchedEffect(Unit) {
                     var last = -1
-                    snapshotFlow { (progress * 10).roundToInt() }.collect { step ->
+                    snapshotFlow { (progress * shown * 10).roundToInt() }.collect { step ->
                         if (step == last) return@collect
                         last = step
                         val p = step / 10f
@@ -151,7 +156,7 @@ fun GlassLayer(
                         }
                     }
                 }
-                Box(Modifier.fillMaxSize().consumeTouches(onTap = { currentDismiss() })) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown }.consumeTouches(onTap = { currentDismiss() })) {
                     currentContent(transition, blur)
                 }
             }

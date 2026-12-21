@@ -30,6 +30,7 @@ import com.minimal.launcher.news.NewsState
 import com.minimal.launcher.widgets.WidgetController
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -182,5 +183,66 @@ class SwipeTest {
         assertEquals(AppItem(pages[0].key), HomeStore.layout.at(Loc.Page(0, 1, 3))?.item)
         // Der Eintrag bleibt erhalten (die App kann z. B. nur pausiert sein), aber woanders
         assertEquals(missing, HomeStore.layout.at(Loc.Page(0, 0, 3))?.item)
+    }
+
+    private fun dragOutOfFolder(to: (Offset) -> Offset) {
+        val folder = com.minimal.launcher.home.FolderItem("f1", "Kiste", pages.map { it.key })
+        HomeStore.replace(HomeLayout(listOf(Placed(folder, Loc.Page(0, 0, 3)), Placed(AppItem(dock.key), Loc.Dock(0)))))
+        compose.waitForIdle()
+        val icon = compose.onNodeWithText("Kiste").fetchSemanticsNode().boundsInRoot.center
+        compose.onNodeWithText("Kiste").performTouchInput { down(center); up() }
+        compose.waitForIdle()
+        val node = compose.onNodeWithContentDescription("Eins")
+        val box = node.fetchSemanticsNode().boundsInRoot
+        val from = box.center
+        node.performTouchInput {
+            val shift = center - from // Bildschirm -> Koordinaten des Icons
+            down(from + shift); advanceEventTime(900); move()
+            repeat(20) { i -> moveTo(from + (to(icon) - from) * ((i + 1) / 20f) + shift); advanceEventTime(16) }
+            up()
+        }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Eins").let { if (HomeStore.layout.findFolder("f1")?.apps?.size == 2) it.assertIsDisplayed() }
+    }
+
+    @Test
+    fun appCanBeDraggedOutOfFolder() {
+        start(news = false)
+        val cw = 411 * 2.625f / 4
+        dragOutOfFolder { it + Offset(cw * 1.95f, 0f) }
+        assertEquals(AppItem(pages[0].key), HomeStore.layout.at(Loc.Page(0, 2, 3))?.item)
+        assertEquals(listOf(pages[1].key, pages[2].key), HomeStore.layout.findFolder("f1")?.apps)
+    }
+
+    @Test
+    fun droppingOnTheSameFolderKeepsTheApp() {
+        start(news = false)
+        dragOutOfFolder { it }
+        assertEquals(pages.map { it.key }, HomeStore.layout.findFolder("f1")?.apps)
+    }
+
+    @Test
+    fun drawerDoesNotFlashAfterDrop() {
+        start(news = false)
+        HomeStore.replace(HomeLayout(listOf(Placed(AppItem(dock.key), Loc.Dock(0)))))
+        compose.waitForIdle()
+        compose.onRoot().performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        val from = compose.onNodeWithContentDescription("Eins").fetchSemanticsNode().boundsInRoot.center
+        compose.onRoot().performTouchInput {
+            down(from); advanceEventTime(900); move()
+            repeat(20) { i -> moveTo(from + (center - from) * ((i + 1) / 20f)); advanceEventTime(16) }
+        }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.onRoot().performTouchInput { up() }
+        var frames = 0
+        while (frames < 60 && runCatching { compose.onNodeWithText("Apps durchsuchen").assertDoesNotExist() }.isFailure) {
+            compose.mainClock.advanceTimeByFrame(); compose.waitForIdle(); frames++
+        }
+        assertTrue("Übersicht war noch $frames Bilder lang da", frames <= 2)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(true, HomeStore.contains(pages[0].key))
     }
 }

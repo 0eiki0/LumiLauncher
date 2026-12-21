@@ -146,6 +146,16 @@ data class HomeLayout(val items: List<Placed> = emptyList(), val pageCount: Int 
         return without.withPlaced(Placed(AppItem(key), without.firstFree(grid)))
     }
 
+    /** Zieht eine App aus dem Ordner [id] nach [to]. Über dem eigenen Ordner losgelassen bleibt sie darin. */
+    fun dragOutOfFolder(
+        id: String, key: String, to: Loc, grid: Grid, isVisible: (String) -> Boolean, newFolderId: () -> String,
+    ): HomeLayout {
+        if (at(to)?.item?.id == id) return this
+        return updateFolder(id) { it.copy(apps = it.apps - key) }
+            .clearInvisible(to, null, grid, isVisible)
+            .dropNew(AppItem(key), to, newFolderId)
+    }
+
     /** Löst einen Ordner auf: die erste App ersetzt den Ordner, die übrigen kommen in freie Zellen. */
     fun dissolveFolder(id: String, grid: Grid): HomeLayout {
         val pl = items.firstOrNull { it.item.id == id } ?: return this

@@ -1,5 +1,6 @@
 package com.minimal.launcher.ui
 
+import com.minimal.launcher.home.AppItem
 import com.minimal.launcher.apps.AppRepository
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -24,6 +25,8 @@ class DragState {
     var iconPx by mutableFloatStateOf(0f)
     /** true, wenn das Element von außen kommt (App-Drawer) und noch nicht auf dem Homescreen liegt. */
     var external by mutableStateOf(false)
+    /** Ordner, aus dem die App gerade herausgezogen wird. */
+    var fromFolder by mutableStateOf<String?>(null)
     val active: Boolean get() = item != null
 }
 
@@ -44,13 +47,21 @@ class DragController(
     private val geometry: HomeGeometry,
     private val currentHomePage: () -> Int,
 ) {
-    /** Wird nach dem Ablegen eines Elements aus dem App-Drawer aufgerufen (Drawer schließen). */
-    var onExternalDragFinished: () -> Unit = {}
+    /** Wird aufgerufen, wenn das Ziehen aus dem App-Drawer oder einem Ordner endet (beide schließen). */
+    var onOverlayDragFinished: () -> Unit = {}
 
     fun startNew(item: HomeItem, position: Offset, iconPx: Float) {
         state.item = item
         state.from = null
         state.external = true
+        state.iconPx = iconPx
+        move(position)
+    }
+
+    fun startFromFolder(folderId: String, item: AppItem, position: Offset, iconPx: Float) {
+        state.item = item
+        state.from = null
+        state.fromFolder = folderId
         state.iconPx = iconPx
         move(position)
     }
@@ -75,12 +86,26 @@ class DragController(
         val target = state.target
         val remove = state.overRemove
         val external = state.external
+        val folder = state.fromFolder
         clear()
+        if (folder != null) {
+            val key = (item as? AppItem)?.key
+            HomeStore.update {
+                when {
+                    key == null -> it
+                    remove -> it.updateFolder(folder) { f -> f.copy(apps = f.apps - key) }
+                    target != null -> it.dragOutOfFolder(folder, key, target, HomeStore.grid, ::isVisible, HomeStore::newFolderId)
+                    else -> it
+                }
+            }
+            onOverlayDragFinished()
+            return
+        }
         if (external) {
             if (item != null && target != null && !remove) HomeStore.update {
                 it.clearInvisible(target, null, HomeStore.grid, ::isVisible).dropNew(item, target, HomeStore::newFolderId)
-            }
-            onExternalDragFinished()
+            } else HomeStore.update { it } // nur leere Seiten aufräumen
+            onOverlayDragFinished()
             return
         }
         if (from == null) return
@@ -96,9 +121,10 @@ class DragController(
 
     fun cancel() {
         if (!state.active) return
-        val external = state.external
+        val overlay = state.external || state.fromFolder != null
         clear()
-        if (external) onExternalDragFinished() else HomeStore.update { it }
+        HomeStore.update { it }
+        if (overlay) onOverlayDragFinished()
     }
 
     private fun isVisible(key: String) = AppRepository.apps.value.any { it.key == key }
@@ -109,6 +135,7 @@ class DragController(
         state.target = null
         state.overRemove = false
         state.external = false
+        state.fromFolder = null
     }
 
     private fun hitTest(pos: Offset): Loc? {

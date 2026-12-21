@@ -115,6 +115,8 @@ fun AppIcon(
     onLaunched: () -> Unit = {},
     /** Wenn gesetzt, kann das Symbol per langem Drücken auf den Homescreen gezogen werden. */
     drag: DragController? = null,
+    /** Ordner, in dem das Symbol liegt; beim Ziehen wird es dann herausgenommen. */
+    folderId: String? = null,
     menu: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -131,7 +133,11 @@ fun AppIcon(
                 key = app.key,
                 onTap = { AppRepository.launch(app); onLaunched() },
                 onMenu = { menuOpen = true },
-                onDragStart = drag?.let { d -> { pos: Offset -> menuOpen = false; d.startNew(AppItem(app.key), pos, iconPx) } },
+                onDragStart = drag?.let { d -> { pos: Offset -> 
+                    menuOpen = false
+                    if (folderId != null) d.startFromFolder(folderId, AppItem(app.key), pos, iconPx)
+                    else d.startNew(AppItem(app.key), pos, iconPx)
+                } },
                 onDragMove = { drag?.move(it) },
                 onDragEnd = { drag?.drop() },
                 onDragCancel = { drag?.cancel() },

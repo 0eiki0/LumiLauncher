@@ -58,13 +58,13 @@ object FolderAnchors {
  * Geöffneter Ordner im Glas-Look. [folder] == null schließt ihn (mit Animation).
  */
 @Composable
-fun FolderOverlay(folder: FolderItem?, apps: Map<String, AppEntry>, onClose: () -> Unit) {
+fun FolderOverlay(folder: FolderItem?, apps: Map<String, AppEntry>, drag: DragController, onClose: () -> Unit) {
     // Den zuletzt offenen Ordner behalten, solange die Schließen-Animation läuft
     var shown by remember { mutableStateOf(folder) }
     if (folder != null) shown = folder
     val current = shown ?: return
 
-    GlassLayer(visible = folder != null, onDismiss = onClose, blurRadius = 48, dim = 0.18f) { transition, blur ->
+    GlassLayer(visible = folder != null, onDismiss = onClose, blurRadius = 48, dim = 0.18f, hidden = { drag.state.fromFolder != null }) { transition, blur ->
         var panelBounds by remember { mutableStateOf(Rect.Zero) }
         val icon = remember(current.id) { FolderAnchors.bounds(current.id) }
         val origin = if (icon != null && panelBounds.width > 0f) {
@@ -85,14 +85,14 @@ fun FolderOverlay(folder: FolderItem?, apps: Map<String, AppEntry>, onClose: () 
                 exit = fadeOut(tween(160)) + scaleOut(tween(180), targetScale = 0.35f, transformOrigin = origin),
                 modifier = Modifier.onGloballyPositioned { if (panelBounds == Rect.Zero) panelBounds = it.boundsInWindow() },
             ) {
-                FolderPanel(current, apps, blur, onClose)
+                FolderPanel(current, apps, blur, drag, onClose)
             }
         }
     }
 }
 
 @Composable
-private fun FolderPanel(folder: FolderItem, apps: Map<String, AppEntry>, blur: Boolean, onClose: () -> Unit) {
+private fun FolderPanel(folder: FolderItem, apps: Map<String, AppEntry>, blur: Boolean, drag: DragController, onClose: () -> Unit) {
     var name by remember(folder.id) { mutableStateOf(folder.name) }
     val entries = folder.apps.mapNotNull { k -> apps[k]?.let { k to it } }
     val shape = RoundedCornerShape(32.dp)
@@ -120,7 +120,7 @@ private fun FolderPanel(folder: FolderItem, apps: Map<String, AppEntry>, blur: B
         LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.heightIn(max = 480.dp)) {
             itemsIndexed(entries, key = { i, e -> "$i:${e.first}" }) { _, (key, app) ->
                 Box(contentAlignment = Alignment.Center) {
-                    AppIcon(app, 52.dp, showLabel = true, onLaunched = onClose) { dismiss ->
+                    AppIcon(app, 52.dp, showLabel = true, onLaunched = onClose, drag = drag, folderId = folder.id) { dismiss ->
                         MenuItem("Nach links") { dismiss(); HomeStore.update { it.moveInFolder(folder.id, key, -1) } }
                         MenuItem("Nach rechts") { dismiss(); HomeStore.update { it.moveInFolder(folder.id, key, 1) } }
                         MenuItem("Aus Ordner nehmen") { dismiss(); HomeStore.update { it.takeOutOfFolder(folder.id, key, HomeStore.grid) } }

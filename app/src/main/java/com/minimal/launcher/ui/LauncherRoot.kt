@@ -103,7 +103,8 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
         val pagerState = rememberPagerState(initialPage = offset) { offset + HomeStore.layout.pageCount }
         val scope = rememberCoroutineScope()
         val drag = remember(pagerState) { DragController(dragState, geometry) { pagerState.currentPage - offset } }
-        drag.onExternalDragFinished = { drawerOpen = false }
+        // Ohne Animation (neuer Schlüssel): beide sind beim Ziehen schon unsichtbar und würden sonst kurz aufblitzen.
+        drag.onOverlayDragFinished = { drawerOpen = false; openFolder = null; overlayKey++ }
 
         // Hintergrundbild auf der News-Seite weichzeichnen, je weiter man hineinwischt.
         val activity = context as? Activity
@@ -258,7 +259,7 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
                     AppDrawer(apps = apps, drag = drag, onClose = { drawerOpen = false })
                 }
 
-                FolderOverlay(openFolder?.let { layout.findFolder(it) }, appsByKey, onClose = { openFolder = null })
+                FolderOverlay(openFolder?.let { layout.findFolder(it) }, appsByKey, drag, onClose = { openFolder = null })
             }
 
             if (!drawerOpen && openFolder == null && !dragState.active) { UpdateChip(); MigrationChip() }
