@@ -110,7 +110,7 @@ class HomeScreenshotTest {
             .map { (it.item as FolderItem).name }.firstOrNull() ?: return
         compose.onAllNodesWithText(folderName)[0].performClick()
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("$out/3_ordner.png")
+        captureScreenRoboImage("$out/3_ordner.png")
     }
 
     private fun fakeApp(key: String): AppEntry {

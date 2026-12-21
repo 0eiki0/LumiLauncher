@@ -208,10 +208,7 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
                 AppDrawer(apps = apps, drag = drag, onClose = { drawerOpen = false })
             }
 
-            val folder = openFolder?.let { layout.findFolder(it) }
-            if (folder != null) {
-                FolderOverlay(folder, appsByKey, onClose = { openFolder = null })
-            }
+            FolderOverlay(openFolder?.let { layout.findFolder(it) }, appsByKey, onClose = { openFolder = null })
 
             if (!drawerOpen && openFolder == null && !dragState.active) UpdateChip()
             if (dragState.active) RemoveZone(dragState, geometry)

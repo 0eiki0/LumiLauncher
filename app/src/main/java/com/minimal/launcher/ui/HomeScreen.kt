@@ -300,7 +300,10 @@ private fun HomeItemView(
     Column(
         Modifier
             .graphicsLayer { alpha = if (isDragged) 0.25f else 1f }
-            .onGloballyPositioned(anchor::update)
+            .onGloballyPositioned { c ->
+                anchor.update(c)
+                if (item is FolderItem) FolderAnchors.bounds[item.id] = anchor.bounds
+            }
             .itemGestures(
                 key = item.id to placed.loc,
                 onTap = {
