@@ -22,7 +22,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.minimal.launcher"
+        applicationId = "de.lumilauncher"
         minSdk = 33
         targetSdk = 37
         versionCode = lumiVersion?.let(::versionCodeOf) ?: 1

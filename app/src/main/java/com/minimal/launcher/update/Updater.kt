@@ -63,7 +63,7 @@ object Updater {
     /** Nach einem Fehler (z. B. offline) erst nach dieser Zeit erneut versuchen. */
     private const val RETRY_AFTER_ERROR_MS = 30 * 60 * 1000L
     @Volatile private var lastFailure = 0L
-    private const val ACTION_STATUS = "com.minimal.launcher.UPDATE_STATUS"
+    private const val ACTION_STATUS = "de.lumilauncher.UPDATE_STATUS"
 
     var state by mutableStateOf<UpdateState>(UpdateState.Idle)
         private set
