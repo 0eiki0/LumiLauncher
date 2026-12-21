@@ -3,7 +3,7 @@ package com.minimal.launcher.ui
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.snapshotFlow
 import android.app.Activity
@@ -111,12 +111,23 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
         val blurOn = blurSupported()
         LaunchedEffect(pagerState, newsEnabled, blurOn) {
             if (activity == null || !blurOn) return@LaunchedEffect
+            if (!newsEnabled) {
+                activity.setWallpaperBlur(0, enabled = false)
+                return@LaunchedEffect
+            }
             snapshotFlow {
-                if (!newsEnabled) 0f
-                else (1f - (pagerState.currentPage + pagerState.currentPageOffsetFraction)).coerceIn(0f, 1f) * Prefs.newsBlur / 100f
-            }.map { (it * NEWS_BLUR_MAX_PX / 8).roundToInt() * 8 }
-                .distinctUntilChanged()
-                .collect { activity.setWallpaperBlur(it) }
+                val shown = (1f - (pagerState.currentPage + pagerState.currentPageOffsetFraction)).coerceIn(0f, 1f)
+                val radius = (shown * Prefs.newsBlur / 100f * NEWS_BLUR_MAX_PX / 8).roundToInt() * 8
+                radius to (Prefs.newsBlur > 0)
+            }.distinctUntilChanged().collectLatest { (radius, enabled) ->
+                activity.setWallpaperBlur(radius, enabled)
+                if (radius > 0) {
+                    // Steht die Seite still, den Wert noch einmal schicken (1 px mehr, sonst gilt er als unverändert):
+                    // Android übernimmt die Unschärfe sonst manchmal erst, wenn das Fenster neu angeordnet wird.
+                    delay(250)
+                    activity.setWallpaperBlur(radius + 1, enabled)
+                }
+            }
         }
 
         LaunchedEffect(Unit) {

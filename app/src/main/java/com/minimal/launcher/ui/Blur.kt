@@ -35,20 +35,18 @@ fun isBlurSupported(context: android.content.Context): Boolean =
 const val NEWS_BLUR_MAX_PX = 120
 
 /**
- * Zeichnet das Hintergrundbild hinter dem Launcher weich, z. B. auf der News-Seite.
- * [radius] in Pixeln, 0 schaltet die Unschärfe aus.
+ * Zeichnet das Hintergrundbild hinter dem Launcher weich, z. B. auf der News-Seite. [radius] in Pixeln.
+ *
+ * Solange die Funktion an ist ([enabled]), bleibt sie auch bei Radius 0 angemeldet. Android legt dafür eine eigene
+ * Ebene an; würde sie bei jedem Wischen neu angelegt, erschiene die Unschärfe nicht zuverlässig.
  */
-fun Activity.setWallpaperBlur(radius: Int) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+fun Activity.setWallpaperBlur(radius: Int, enabled: Boolean = true) {
     val w = window
-    val attrs = w.attributes
-    if (radius > 0) {
-        if (attrs.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND == 0) w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-    }
-    if (attrs.blurBehindRadius != radius) {
-        w.attributes = w.attributes.apply { blurBehindRadius = radius }
-    }
-    if (radius == 0 && attrs.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND != 0) {
-        w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-    }
+    val r = if (enabled) radius else 0
+    val flag = WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+    val flags = if (enabled) w.attributes.flags or flag else w.attributes.flags and flag.inv()
+    if (w.attributes.blurBehindRadius == r && w.attributes.flags == flags) return
+    // Beides in einem Schritt, damit das Fenster nur einmal neu angeordnet wird
+    if (w.attributes.flags != flags) w.setFlags(flags, flag)
+    w.attributes = w.attributes.apply { blurBehindRadius = r }
 }
