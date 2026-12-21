@@ -10,13 +10,25 @@ import android.content.Intent
 import com.minimal.launcher.Prefs
 
 /** Verwaltet echte Android-Widgets (z. B. Google-Wetter, Kalender, Musik). */
-class WidgetController(private val activity: Activity) {
+class WidgetController(private val activity: Activity, pendingId: Int = -1) {
     val manager: AppWidgetManager = AppWidgetManager.getInstance(activity)
     private val host = AppWidgetHost(activity.applicationContext, HOST_ID)
-    private var pendingId = -1
+    /** Widget, das gerade noch bestätigt oder eingerichtet wird. Übersteht einen Neuaufbau der Activity. */
+    @Volatile var pendingId = pendingId
+        private set
 
     fun startListening() = runCatching { host.startListening() }
     fun stopListening() = runCatching { host.stopListening() }
+
+    /**
+     * Gibt Widgets frei, die nirgends mehr angezeigt werden (z. B. Einrichtung durch einen Neustart abgebrochen).
+     * Android und ihre Apps würden sie sonst für immer weiter aktualisieren.
+     */
+    fun deleteOrphans() = runCatching {
+        val known = host.appWidgetIds // zuerst: was danach hinzukommt, ist nicht betroffen
+        val used = setOf(pendingId) + Prefs.widgets.map { it.id }
+        known.filter { it !in used }.forEach(host::deleteAppWidgetId)
+    }
 
     fun providers(): List<AppWidgetProviderInfo> = manager.installedProviders
 

@@ -77,6 +77,10 @@
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
+            <!-- Ohne laufende Dienste (Musik, Navigation, Downloads): sie zählen nicht und würden den Launcher nur wecken -->
+            <meta-data
+                android:name="android.service.notification.default_filter_types"
+                android:value="conversations|alerting|silent" />
         </service>
 
         <receiver

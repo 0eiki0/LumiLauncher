@@ -68,7 +68,11 @@ object NewsRepository {
     private const val RETRY_AFTER_ERROR_MS = 5 * 60 * 1000L
     @Volatile private var lastFailure = 0L
 
+    /** Zählt hoch, wenn sich die Quellen ändern, siehe [refresh]. */
+    private val generation = java.util.concurrent.atomic.AtomicInteger()
+
     fun invalidate() {
+        generation.incrementAndGet()
         lastFailure = 0
         _state.update { it.copy(updatedAt = 0) }
     }
@@ -80,7 +84,7 @@ object NewsRepository {
     fun isStale(maxAgeMs: Long = MAX_AGE_MS): Boolean {
         val s = _state.value
         val now = System.currentTimeMillis()
-        return !s.loading && now - s.updatedAt >= maxAgeMs && now - lastFailure >= RETRY_AFTER_ERROR_MS
+        return !s.loading && now - s.updatedAt !in 0 until maxAgeMs && now - lastFailure !in 0 until RETRY_AFTER_ERROR_MS
     }
 
     /** Nur für Tests. */
@@ -91,6 +95,7 @@ object NewsRepository {
         if (!force && !isStale()) return
         _state.update { it.copy(loading = true) }
         scope.launch {
+            val startedWith = generation.get()
             val feeds = Prefs.feeds.filter { it.enabled }
             val results = feeds.map { feed -> async { runCatching { fetch(feed) } } }.awaitAll()
             val before = _state.value
@@ -105,6 +110,9 @@ object NewsRepository {
             val allFailed = feeds.isNotEmpty() && failed.size == feeds.size
             if (allFailed) lastFailure = now
             _state.value = NewsState(articles, false, failed, if (allFailed) before.updatedAt else now)
+            // Wurden währenddessen die Quellen geändert, fehlen die neuen noch
+            if (generation.get() != startedWith) refresh(force = true)
+            NewsImages.trimDisk()
         }
     }
 

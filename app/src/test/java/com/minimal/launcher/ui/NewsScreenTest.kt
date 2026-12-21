@@ -20,6 +20,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.minimal.launcher.Prefs
@@ -50,6 +51,24 @@ class NewsScreenTest {
     private fun picture(a: Int, b: Int) = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888).also {
         Canvas(it).drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, 320f, 180f, a, b, Shader.TileMode.CLAMP) })
     }.asImageBitmap()
+
+    @Test
+    fun removedSourceDoesNotLeaveTheListEmpty() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        Prefs.init(ctx); NewsSeen.init(ctx); NewsImages.init(ctx)
+        val a = Article("Meldung von A", "https://example.org/a", "Quelle A", Instant.now(), "")
+        val b = Article("Meldung von B", "https://example.org/b", "Quelle B", Instant.now(), "")
+        val now = System.currentTimeMillis()
+        NewsRepository.setStateForTest(NewsState(articles = listOf(a, b), updatedAt = now))
+        compose.setContent { NewsScreen(isVisible = true) }
+        compose.onNodeWithText("Quelle B").performClick()
+        compose.waitForIdle()
+        assertEquals(0, compose.onAllNodesWithText("Meldung von A").fetchSemanticsNodes().size)
+
+        NewsRepository.setStateForTest(NewsState(articles = listOf(a), updatedAt = now))
+        compose.waitForIdle()
+        compose.onNodeWithText("Meldung von A").assertExists()
+    }
 
     @Test
     fun showsOnlyUnseenWithImages() {

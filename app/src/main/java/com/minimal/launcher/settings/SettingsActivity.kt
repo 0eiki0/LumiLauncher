@@ -238,10 +238,11 @@ private fun AddFeed(onAdd: (Feed) -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         Button(
-            enabled = url.startsWith("http"),
+            enabled = url.trim().startsWith("http", ignoreCase = true),
             onClick = {
                 val n = name.ifBlank { runCatching { android.net.Uri.parse(url).host }.getOrNull() ?: url }
-                onAdd(Feed(n.trim(), url.trim()))
+                // Android lässt unverschlüsselte Abrufe nicht zu, darum gleich HTTPS
+                onAdd(Feed(n.trim(), NewsRepository.absolute(url.trim())))
                 name = ""; url = ""
             },
         ) { Text("Hinzufügen") }

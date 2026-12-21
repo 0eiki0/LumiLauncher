@@ -28,6 +28,9 @@ class BadgeService : NotificationListenerService() {
         Badges.disconnect = { runCatching { requestUnbind() } }
         // Badges aus: gar nicht erst zuhören, sonst weckt jede Benachrichtigung den Launcher
         if (Prefs.badgeStyle == BADGE_OFF) { runCatching { requestUnbind() }; return }
+        // Laufende Dienste (Musik, Navigation, Downloads) zählen nicht: Android soll sie gar nicht erst zustellen.
+        // Wirkt einmalig für bestehende Installationen, neue bekommen es aus dem Manifest.
+        runCatching { migrateNotificationFilter(WANTED_TYPES, null) }
         entries.clear()
         val ranking = runCatching { currentRanking }.getOrNull()
         runCatching { activeNotifications }.getOrNull()?.forEach { entries[it.key] = entry(it, ranking) }
@@ -94,5 +97,9 @@ class BadgeService : NotificationListenerService() {
     private fun canShowBadge(key: String, ranking: RankingMap?): Boolean {
         val r = Ranking()
         return if (ranking != null && ranking.getRanking(key, r)) r.canShowBadge() else true
+    }
+
+    private companion object {
+        const val WANTED_TYPES = FLAG_FILTER_TYPE_CONVERSATIONS or FLAG_FILTER_TYPE_ALERTING or FLAG_FILTER_TYPE_SILENT
     }
 }

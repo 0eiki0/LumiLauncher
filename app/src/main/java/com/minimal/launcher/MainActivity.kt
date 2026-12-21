@@ -1,5 +1,6 @@
 package com.minimal.launcher
 
+import com.minimal.launcher.apps.AppRepository
 import com.minimal.launcher.notifications.Badges
 import android.content.Intent
 import android.os.Bundle
@@ -15,6 +16,9 @@ import com.minimal.launcher.update.Updater
 import com.minimal.launcher.ui.LauncherTheme
 import com.minimal.launcher.weather.WeatherRepository
 import com.minimal.launcher.widgets.WidgetController
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 class MainActivity : ComponentActivity() {
@@ -28,7 +32,9 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.Transparent.toArgb()),
         )
         super.onCreate(savedInstanceState)
-        widgets = WidgetController(this)
+        widgets = WidgetController(this, savedInstanceState?.getInt(KEY_PENDING_WIDGET, -1) ?: -1)
+        // Nicht schon beim Start: das spricht mit dem System und hat Zeit
+        lifecycleScope.launch(Dispatchers.IO) { widgets.deleteOrphans() }
         setContent {
             LauncherTheme {
                 LauncherRoot(widgets = widgets, homePressed = homePressed)
@@ -36,16 +42,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(KEY_PENDING_WIDGET, widgets.pendingId)
+    }
+
     override fun onStart() {
         super.onStart()
         widgets.startListening()
         Badges.setHomeVisible(true)
+        AppRepository.setHomeVisible(true)
     }
 
     override fun onStop() {
         super.onStop()
         homeTracker.onStop()
         Badges.setHomeVisible(false)
+        AppRepository.setHomeVisible(false)
         widgets.stopListening()
     }
 
@@ -72,4 +85,6 @@ class MainActivity : ComponentActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         widgets.onActivityResult(requestCode, resultCode)
     }
+
+    private companion object { const val KEY_PENDING_WIDGET = "pending_widget" }
 }

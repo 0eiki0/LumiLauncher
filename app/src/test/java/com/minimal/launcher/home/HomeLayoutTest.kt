@@ -36,6 +36,16 @@ class HomeLayoutTest {
     }
 
     @Test
+    fun sameAppTwiceNeverSharesAFolder() {
+        val first = Loc.Page(0, 0, 0); val second = Loc.Page(0, 1, 0)
+        val twice = HomeLayout(listOf(Placed(AppItem("a"), first), Placed(AppItem("a"), second)))
+        assertEquals(listOf(Placed(AppItem("a"), second)), twice.move(first, second, newId).items)
+
+        val folder = Placed(FolderItem("f", "X", listOf("a", "b")), second)
+        assertEquals(listOf(folder), HomeLayout(listOf(Placed(AppItem("a"), first), folder)).move(first, second, newId).items)
+    }
+
+    @Test
     fun folderOntoAppSwaps() {
         val folder = FolderItem("f", "X", listOf("a", "b"))
         val l = HomeLayout(listOf(Placed(folder, Loc.Page(0, 0, 0)), Placed(AppItem("c"), Loc.Dock(1))))

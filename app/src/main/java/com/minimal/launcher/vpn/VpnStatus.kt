@@ -53,7 +53,10 @@ object VpnStatus {
     fun read(context: Context): VpnInfo {
         testSource?.let { return it(context) }
         if (hasPermission(context)) {
-            val bundle = runCatching { context.contentResolver.call(STATUS_URI, "status", null, null) }.getOrNull()
+            val bundle = runCatching {
+                // „Unstable“: wird VPN Warden während der Abfrage beendet (z. B. Update), reißt es den Launcher nicht mit
+                context.contentResolver.acquireUnstableContentProviderClient(STATUS_URI)?.use { it.call("status", null, null) }
+            }.getOrNull()
             parse(bundle)?.let { return it }
         }
         return system(context)
@@ -107,7 +110,8 @@ class RateMeter(private val clock: () -> Long = { System.nanoTime() / 1_000_000 
 
     fun apply(info: VpnInfo): VpnInfo {
         val now = clock()
-        val valid = info.source == lastSource && lastRx >= 0 && info.rxTotal >= lastRx && info.txTotal >= lastTx && now > lastAt
+        val valid = info.source == lastSource && lastRx >= 0 && info.rxTotal >= lastRx && info.txTotal >= lastTx &&
+            now > lastAt && now - lastAt <= MAX_GAP_MS
         val counting = info.source == VpnInfo.Source.SYSTEM || info.state == VpnState.PROTECTED || info.state == VpnState.PARTIAL
         val result = if (valid && counting) {
             val dt = (now - lastAt) / 1000.0
@@ -115,6 +119,11 @@ class RateMeter(private val clock: () -> Long = { System.nanoTime() / 1_000_000 
         } else info
         lastAt = now; lastRx = info.rxTotal; lastTx = info.txTotal; lastSource = info.source
         return result
+    }
+
+    private companion object {
+        /** Liegt die letzte Messung länger zurück (Homescreen war nicht zu sehen), wäre die Rate nur ein alter Durchschnitt. */
+        const val MAX_GAP_MS = 30_000L
     }
 }
 

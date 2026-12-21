@@ -9,6 +9,7 @@ import androidx.core.content.edit
 
 /** Merkt sich, welche Beiträge schon auf dem Bildschirm waren oder geöffnet wurden. */
 object NewsSeen {
+    internal const val FILE = "news_seen"
     private const val KEEP_MS = 14L * 24 * 60 * 60 * 1000
     private var sp: SharedPreferences? = null
 
@@ -21,7 +22,7 @@ object NewsSeen {
         private set
 
     fun init(context: Context) {
-        val prefs = context.getSharedPreferences("news_seen", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         sp = prefs
         val now = System.currentTimeMillis()
         val all = prefs.all

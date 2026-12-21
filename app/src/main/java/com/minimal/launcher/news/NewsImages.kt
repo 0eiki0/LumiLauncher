@@ -33,10 +33,21 @@ object NewsImages {
     fun init(context: Context) {
         dir = File(context.cacheDir, "news-images").apply { mkdirs() }
         // Alte Dateien im Hintergrund aufräumen, damit der Start nicht darauf wartet
-        CoroutineScope(Dispatchers.IO).launch {
-            dir.listFiles()?.map { it to it.lastModified() }?.sortedByDescending { it.second }?.drop(MAX_FILES)?.forEach { it.first.delete() }
-        }
+        CoroutineScope(Dispatchers.IO).launch { trimDisk() }
     }
+
+    /**
+     * Behält nur die zuletzt benutzten Bilder. Auch nach jedem Laden der News, denn der Launcher läuft oft
+     * wochenlang ohne Neustart. Nicht auf dem Hauptthread.
+     */
+    internal fun trimDisk() {
+        if (!::dir.isInitialized) return
+        dir.listFiles()?.takeIf { it.size > MAX_FILES }
+            ?.map { it to it.lastModified() }?.sortedByDescending { it.second }?.drop(MAX_FILES)?.forEach { it.first.delete() }
+    }
+
+    /** Speicher freigeben, wenn der Launcher im Hintergrund ist. Die Bilder liegen noch auf der Platte. */
+    fun trimMemory() = memory.evictAll()
 
     // Die Breite gehört zum Schlüssel: sonst erschiene ein kleines Vorschaubild später unscharf als großer Aufmacher.
     private fun key(url: String, widthPx: Int) = "$widthPx|$url"

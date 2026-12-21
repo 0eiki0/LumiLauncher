@@ -10,7 +10,9 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.async
 import android.content.ComponentName
 import android.content.Context
+import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
@@ -37,6 +39,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.Collator
@@ -92,8 +96,24 @@ object AppRepository {
             override fun onPackagesAvailable(p: Array<out String>?, u: UserHandle?, r: Boolean) { p?.forEach { changed(it, u) } }
             override fun onPackagesUnavailable(p: Array<out String>?, u: UserHandle?, r: Boolean) { p?.forEach { changed(it, u) } }
         }, Handler(Looper.getMainLooper()))
+        // Arbeitsprofil pausiert/fortgesetzt oder Sprache geändert: das meldet LauncherApps nicht
+        val profiles = IntentFilter().apply {
+            addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE)
+            addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)
+            addAction(Intent.ACTION_MANAGED_PROFILE_UNLOCKED)
+            addAction(Intent.ACTION_MANAGED_PROFILE_ADDED)
+            addAction(Intent.ACTION_MANAGED_PROFILE_REMOVED)
+            addAction(Intent.ACTION_LOCALE_CHANGED)
+        }
+        context.registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, i: Intent?) = reload(debounce = true)
+        }, profiles, Context.RECEIVER_NOT_EXPORTED)
         reload()
     }
+
+    /** Homescreen zu sehen? Sonst wird nach App-Updates erst später neu geladen, siehe [reload]. */
+    private val homeVisible = MutableStateFlow(false)
+    fun setHomeVisible(visible: Boolean) { homeVisible.value = visible }
 
     /** Nur für Tests: feste App-Liste setzen. */
     internal fun setAppsForTest(list: List<AppEntry>) {
@@ -134,12 +154,16 @@ object AppRepository {
 
     /**
      * Lädt die App-Liste neu. [debounce]: kurz warten, damit z. B. viele App-Updates hintereinander
-     * (nachts im Play Store) nur einmal neu laden.
+     * (nachts im Play Store) nur einmal neu laden. Ist der Homescreen nicht zu sehen, wartet es bis dahin,
+     * höchstens aber [HIDDEN_WAIT_MS].
      */
     fun reload(debounce: Boolean = false) {
         loadJob?.cancel()
         loadJob = scope.launch {
-            if (debounce) kotlinx.coroutines.delay(800)
+            if (debounce) {
+                kotlinx.coroutines.delay(800)
+                withTimeoutOrNull(HIDDEN_WAIT_MS) { homeVisible.first { it } }
+            }
             val list = loadMutex.withLock {
                 // Beim Start zuerst die Apps auf dem Homescreen zeigen, der Rest folgt gleich danach
                 val firstRun = _apps.value.isEmpty()
@@ -253,6 +277,7 @@ object AppRepository {
     }
 
     private const val ICON_PX = 192
+    private const val HIDDEN_WAIT_MS = 60_000L
 
     /** Als HARDWARE-Bild liegt das Icon gleich im Grafikspeicher und muss beim ersten Anzeigen nicht hochgeladen werden. */
     private fun renderIcon(info: LauncherActivityInfo, size: Int, mono: Boolean): ImageBitmap {

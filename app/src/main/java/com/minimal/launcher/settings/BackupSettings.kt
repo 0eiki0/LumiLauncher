@@ -16,22 +16,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.minimal.launcher.Prefs
 import com.minimal.launcher.backup.Backup
+import com.minimal.launcher.notifications.Badges
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 @Composable
 internal fun BackupExport() {
     val context = LocalContext.current
     var message by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
-            message = runCatching { Backup.write(context, uri); "✓ Sicherung gespeichert" }
-                .getOrElse { "Speichern fehlgeschlagen: ${it.message}" }
+            // Nicht auf dem Hauptthread: der Speicherort kann auch in der Cloud liegen
+            scope.launch {
+                message = runCatching { withContext(Dispatchers.IO) { Backup.write(context, uri) }; "✓ Sicherung gespeichert" }
+                    .getOrElse { "Speichern fehlgeschlagen: ${it.message}" }
+            }
         }
     }
     Column(Modifier.padding(vertical = 10.dp)) {
@@ -47,11 +56,14 @@ internal fun BackupImport() {
     val context = LocalContext.current
     var pending by remember { mutableStateOf<JSONObject?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            runCatching { Backup.read(context, uri) }
-                .onSuccess { pending = it; message = null }
-                .onFailure { message = it.message ?: "Datei lässt sich nicht lesen" }
+            scope.launch {
+                runCatching { withContext(Dispatchers.IO) { Backup.read(context, uri) } }
+                    .onSuccess { pending = it; message = null }
+                    .onFailure { message = it.message ?: "Datei lässt sich nicht lesen" }
+            }
         }
     }
     Column(Modifier.padding(vertical = 10.dp)) {
@@ -85,7 +97,12 @@ internal fun BackupImport() {
             confirmButton = {
                 TextButton(onClick = {
                     pending = null
-                    message = runCatching { Backup.apply(json); Prefs.migrationDone = true; "✓ Übernommen" }
+                    message = runCatching {
+                        Backup.apply(json)
+                        Prefs.migrationDone = true
+                        Badges.onStyleChanged(context, Prefs.badgeStyle) // Badges können jetzt an oder aus sein
+                        "✓ Übernommen"
+                    }
                         .getOrElse { "Übernehmen fehlgeschlagen: ${it.message}" }
                 }) { Text("Übernehmen") }
             },
