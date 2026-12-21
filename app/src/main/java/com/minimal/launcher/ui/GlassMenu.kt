@@ -53,9 +53,20 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
+import android.app.Dialog
+import android.content.Context
+import android.content.ContextWrapper
+import android.view.ViewGroup
+import android.view.Window
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.rememberCompositionContext
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.ComposeView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import kotlin.math.roundToInt
 
 /** Merkt sich, wo ein Element auf dem Bildschirm liegt, damit das Menü daneben erscheint. */
@@ -94,63 +105,105 @@ fun GlassLayer(
     state.targetState = visible
     if (!state.currentState && !state.targetState && state.isIdle) return
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        val view = LocalView.current
-        val window = (view.parent as? DialogWindowProvider)?.window
-        val blur = remember(window) {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                (window?.windowManager?.isCrossWindowBlurEnabled == true)
-        }
-        DisposableEffect(window) {
-            window?.apply {
-                // Ganzer Bildschirm, auch unter Status- und Navigationsleiste
-                setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-                setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-                setWindowAnimations(0)
-                setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-                addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
-                if (blur) addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                attributes = attributes.apply {
-                    fitInsetsTypes = 0
-                    fitInsetsSides = 0
-                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                    dimAmount = 0f
-                    if (blur) blurBehindRadius = 0
+    val parentView = LocalView.current
+    val composition = rememberCompositionContext()
+    val currentContent by rememberUpdatedState(content)
+    val currentDismiss by rememberUpdatedState(onDismiss)
+
+    DisposableEffect(Unit) {
+        val activity = parentView.context.findActivity()
+        val dialog = GlassDialog(activity) { currentDismiss() }
+        val window = dialog.window!!
+        val blur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && window.windowManager.isCrossWindowBlurEnabled
+        window.setupFullScreenGlass(blur)
+        // Compose im Dialog-Fenster an Lebenszyklus und Theme des Launchers hängen
+        window.decorView.setViewTreeLifecycleOwner(activity)
+        window.decorView.setViewTreeViewModelStoreOwner(activity)
+        window.decorView.setViewTreeSavedStateRegistryOwner(activity)
+        val composeView = ComposeView(activity).apply {
+            setParentCompositionContext(composition)
+            setContent {
+                val transition = rememberTransition(state, label = "glass")
+                val progress by transition.animateFloat(
+                    transitionSpec = { tween(if (targetState) ENTER_MS else EXIT_MS, easing = EnterEasing) },
+                    label = "progress",
+                ) { if (it) 1f else 0f }
+                // Unschärfe und Abdunklung mitlaufen lassen, in kleinen Schritten
+                LaunchedEffect(Unit) {
+                    var last = -1
+                    snapshotFlow { (progress * 10).roundToInt() }.collect { step ->
+                        if (step == last) return@collect
+                        last = step
+                        val p = step / 10f
+                        window.attributes = window.attributes.apply {
+                            dimAmount = (if (blur) dim else dim + 0.2f) * p
+                            if (blur) blurBehindRadius = (blurRadius * p).roundToInt()
+                        }
+                    }
                 }
-                statusBarColor = android.graphics.Color.TRANSPARENT
-                navigationBarColor = android.graphics.Color.TRANSPARENT
-            }
-            onDispose { }
-        }
-
-        val transition = rememberTransition(state, label = "glass")
-        val progress by transition.animateFloat(
-            transitionSpec = { tween(if (targetState) ENTER_MS else EXIT_MS, easing = EnterEasing) },
-            label = "progress",
-        ) { if (it) 1f else 0f }
-
-        // Unschärfe und Abdunklung mitlaufen lassen, in kleinen Schritten, damit das Fenster nicht bei jedem Frame neu aufgebaut wird.
-        LaunchedEffect(window) {
-            val w = window ?: return@LaunchedEffect
-            var last = -1
-            snapshotFlow { (progress * 10).roundToInt() }.collect { step ->
-                if (step == last) return@collect
-                last = step
-                val p = step / 10f
-                w.attributes = w.attributes.apply {
-                    dimAmount = (if (blur) dim else dim + 0.2f) * p
-                    if (blur) blurBehindRadius = (blurRadius * p).roundToInt()
+                Box(Modifier.fillMaxSize().consumeTouches(onTap = { currentDismiss() })) {
+                    currentContent(transition, blur)
                 }
             }
         }
-
-        Box(Modifier.fillMaxSize().consumeTouches(onTap = onDismiss)) {
-            content(transition, blur)
+        dialog.setContentView(
+            composeView,
+            ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+        )
+        dialog.show()
+        onDispose {
+            dialog.dismiss()
+            composeView.disposeComposition()
         }
     }
+}
+
+/** Vollbild-Dialog ohne "schwebendes" Fenster, damit er auch Status- und Navigationsleiste abdeckt. */
+private class GlassDialog(context: Context, private val onBack: () -> Unit) :
+    Dialog(context, android.R.style.Theme_Translucent_NoTitleBar) {
+    @Deprecated("Wird von Dialog für die Zurück-Geste aufgerufen")
+    override fun onBackPressed() = onBack()
+}
+
+private fun Window.setupFullScreenGlass(blur: Boolean) {
+    setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+    setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+    setWindowAnimations(0)
+    setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+    WindowCompat.setDecorFitsSystemWindows(this, false)
+    addFlags(
+        WindowManager.LayoutParams.FLAG_DIM_BEHIND or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+            WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS,
+    )
+    if (blur) addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+    attributes = attributes.apply {
+        fitInsetsTypes = 0
+        fitInsetsSides = 0
+        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        dimAmount = 0f
+        if (blur) blurBehindRadius = 0
+    }
+    @Suppress("DEPRECATION")
+    statusBarColor = android.graphics.Color.TRANSPARENT
+    @Suppress("DEPRECATION")
+    navigationBarColor = android.graphics.Color.TRANSPARENT
+    isNavigationBarContrastEnforced = false
+    isStatusBarContrastEnforced = false
+    WindowInsetsControllerCompat(this, decorView).apply {
+        isAppearanceLightStatusBars = false
+        isAppearanceLightNavigationBars = false
+    }
+}
+
+private fun Context.findActivity(): ComponentActivity {
+    var c = this
+    while (c is ContextWrapper) {
+        if (c is ComponentActivity) return c
+        c = c.baseContext
+    }
+    error("Keine Activity gefunden")
 }
 
 /**
