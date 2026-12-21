@@ -221,7 +221,12 @@ object NewsRepository {
     private fun looksLikeImage(url: String) =
         url.substringBefore('?').lowercase().let { u -> listOf(".jpg", ".jpeg", ".png", ".webp", ".gif").any { u.endsWith(it) } }
 
-    private fun absolute(url: String) = if (url.startsWith("//")) "https:$url" else url
+    /** Android lässt unverschlüsselte Abrufe nicht zu, darum auch "http:" über HTTPS laden. */
+    internal fun absolute(url: String) = when {
+        url.startsWith("//") -> "https:$url"
+        url.startsWith("http://", ignoreCase = true) -> "https://" + url.substring(7)
+        else -> url
+    }
 
     private val whitespace = Regex("\\s+")
 

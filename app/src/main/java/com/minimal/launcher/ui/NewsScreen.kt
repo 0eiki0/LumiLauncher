@@ -11,6 +11,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.compose.currentStateAsState
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.graphicsLayer
@@ -84,6 +88,9 @@ fun NewsScreen(isVisible: Boolean) {
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer); ArticleViewer.setActive(false) }
     }
+
+    val lifecycleState by lifecycle.currentStateAsState()
+    val active = isVisible && lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
 
     // Was beim Öffnen der Seite schon gesehen war. Fest für diesen Besuch, damit beim Lesen nichts verschwindet.
     var seenAtOpen by remember { mutableStateOf(NewsSeen.seen.keys) }
@@ -179,9 +186,9 @@ fun NewsScreen(isVisible: Boolean) {
                 ) { index, a ->
                     val read = a.id in NewsSeen.opened
                     if (index == 0 && showImages && a.imageUrl != null) {
-                        HeroArticle(a, showSummary = Prefs.newsSummaries, read = read)
+                        HeroArticle(a, showSummary = Prefs.newsSummaries, read = read, active = active)
                     } else {
-                        ArticleRow(a, showSummary = Prefs.newsSummaries, showImage = showImages, read = read)
+                        ArticleRow(a, showSummary = Prefs.newsSummaries, showImage = showImages, read = read, active = active)
                     }
                     HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
                 }
@@ -191,6 +198,9 @@ fun NewsScreen(isVisible: Boolean) {
 }
 
 private const val ARTICLE_KEY = "a:"
+
+/** Pausen zwischen den Versuchen, ein Bild zu laden. */
+private val RETRY_MS = listOf(3_000L, 15_000L, 60_000L)
 
 @Composable
 private fun SourceChip(text: String, selected: Boolean, onClick: () -> Unit) {
@@ -221,10 +231,10 @@ private fun timeText(a: Article): String = a.published?.let {
 
 /** Großer Aufmacher mit Titelbild für den neuesten Beitrag. */
 @Composable
-private fun HeroArticle(a: Article, showSummary: Boolean, read: Boolean) {
+private fun HeroArticle(a: Article, showSummary: Boolean, read: Boolean, active: Boolean) {
     val alpha = if (read) 0.55f else 1f
     Column(Modifier.fillMaxWidth().openArticle(a).padding(top = 4.dp, bottom = 14.dp).graphicsLayer { this.alpha = alpha }) {
-        NewsImage(a.imageUrl!!, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(18.dp)), widthPx = NewsImages.HERO_PX)
+        NewsImage(a.imageUrl!!, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(18.dp)), widthPx = NewsImages.HERO_PX, active = active)
         Spacer(Modifier.height(10.dp))
         Text(a.source + timeText(a), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
         Spacer(Modifier.height(4.dp))
@@ -237,7 +247,7 @@ private fun HeroArticle(a: Article, showSummary: Boolean, read: Boolean) {
 }
 
 @Composable
-private fun ArticleRow(a: Article, showSummary: Boolean, showImage: Boolean, read: Boolean) {
+private fun ArticleRow(a: Article, showSummary: Boolean, showImage: Boolean, read: Boolean, active: Boolean) {
     val alpha = if (read) 0.55f else 1f
     Row(
         Modifier.fillMaxWidth().openArticle(a).padding(vertical = 14.dp).graphicsLayer { this.alpha = alpha },
@@ -254,15 +264,26 @@ private fun ArticleRow(a: Article, showSummary: Boolean, showImage: Boolean, rea
         }
         if (showImage && a.imageUrl != null) {
             Spacer(Modifier.width(14.dp))
-            NewsImage(a.imageUrl, Modifier.padding(top = 18.dp).size(84.dp).clip(RoundedCornerShape(14.dp)), widthPx = NewsImages.ROW_PX)
+            NewsImage(a.imageUrl, Modifier.padding(top = 18.dp).size(84.dp).clip(RoundedCornerShape(14.dp)), widthPx = NewsImages.ROW_PX, active = active)
         }
     }
 }
 
 @Composable
-private fun NewsImage(url: String, modifier: Modifier, widthPx: Int) {
+private fun NewsImage(url: String, modifier: Modifier, widthPx: Int, active: Boolean) {
+    // Die Seite bleibt immer aufgebaut. Lädt ein Bild nicht (kurz kein Netz, App gerade im Hintergrund), muss es
+    // darum von selbst noch einmal versucht werden: ein paar Mal, solange man hinschaut, und bei jedem Besuch neu.
+    val isActive by rememberUpdatedState(active)
     val image by produceState(NewsImages.cached(url, widthPx), url, widthPx) {
-        value = NewsImages.cached(url, widthPx) ?: NewsImages.load(url, widthPx)
+        value = NewsImages.load(url, widthPx)
+        while (value == null) {
+            snapshotFlow { isActive }.first { it }
+            for (wait in RETRY_MS) {
+                value = NewsImages.load(url, widthPx)
+                if (value != null || withTimeoutOrNull(wait) { snapshotFlow { isActive }.first { !it } } != null) break
+            }
+            if (value == null) snapshotFlow { isActive }.first { !it }
+        }
     }
     Box(modifier.background(Color.White.copy(alpha = 0.08f))) {
         image?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }

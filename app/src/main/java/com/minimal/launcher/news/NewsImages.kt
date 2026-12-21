@@ -54,7 +54,7 @@ object NewsImages {
             runCatching {
                 val file = File(dir, hash(url))
                 val bytes = if (file.exists()) file.readBytes().also { file.setLastModified(System.currentTimeMillis()) }
-                else Http.get(url).also { save(file, it) }
+                else Http.get(url).also { runCatching { save(file, it) } } // anzeigen geht auch ohne Speichern
                 val image = decode(bytes, widthPx)
                 if (image != null) memory.put(key(url, widthPx), image) else file.delete()
                 image
@@ -64,7 +64,7 @@ object NewsImages {
 
     /** Erst vollständig schreiben, dann umbenennen: ein Abbruch hinterlässt so kein halbes Bild. */
     private fun save(file: File, bytes: ByteArray) {
-        val tmp = File.createTempFile("dl", ".tmp", dir)
+        val tmp = File.createTempFile("image", ".tmp", dir)
         tmp.writeBytes(bytes)
         if (!tmp.renameTo(file)) tmp.delete()
     }
