@@ -30,8 +30,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -83,8 +81,11 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Abstand unter der Statusleiste, damit die Entfernen-Zone beim Ziehen nie das Raster überdeckt. */
-val PageTopGap = 48.dp
+/** Abstand unter der Statusleiste (wie bei Lawnchair bzw. dem Pixel Launcher). */
+val PageTopGap = 12.dp
+
+/** Freier Platz zwischen der letzten App-Reihe und dem Dock. */
+val PageBottomGap = 46.dp
 
 /** Wischen nach oben/unten und langes Drücken auf eine freie Fläche. */
 @Composable
@@ -130,7 +131,7 @@ fun HomePage(
             .fillMaxSize()
             .homeGestures(onUp = onOpenDrawer, onDown = { expandNotifications(context) }, onLongPress = onLongPressEmpty)
             .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(top = PageTopGap, bottom = bottomPadding)
+            .padding(top = PageTopGap, bottom = bottomPadding + PageBottomGap)
             .padding(horizontal = 8.dp),
     ) {
         // Alle Seiten haben dieselbe Zellengröße; auf Seite 1 belegt der Kopfbereich die oberen Zeilen.
@@ -290,6 +291,7 @@ private fun HomeItemView(
 
     val density = LocalDensity.current
     var menuOpen by remember { mutableStateOf(false) }
+    val anchor = remember { MenuAnchor() }
     val current by rememberUpdatedState(placed)
     val isDragged = drag.state.active && drag.state.from == placed.loc
     val iconPx = with(density) { iconSize.toPx() }
@@ -297,6 +299,7 @@ private fun HomeItemView(
     Column(
         Modifier
             .graphicsLayer { alpha = if (isDragged) 0.25f else 1f }
+            .onGloballyPositioned(anchor::update)
             .itemGestures(
                 key = item.id to placed.loc,
                 onTap = {
@@ -328,19 +331,16 @@ private fun HomeItemView(
                 modifier = Modifier.widthIn(max = iconSize + 26.dp),
             )
         }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+        GlassMenu(expanded = menuOpen, anchor = anchor, onDismiss = { menuOpen = false }) {
             val dismiss = { menuOpen = false }
             when (item) {
                 is AppItem -> {
                     val shortcuts = remember { AppRepository.shortcuts(app!!) }
                     if (shortcuts.isNotEmpty()) {
                         shortcuts.forEach { s ->
-                            DropdownMenuItem(
-                                text = { Text((s.shortLabel ?: s.longLabel ?: "").toString()) },
-                                onClick = { dismiss(); AppRepository.startShortcut(s) },
-                            )
+                            GlassItem((s.shortLabel ?: s.longLabel ?: "").toString()) { dismiss(); AppRepository.startShortcut(s) }
                         }
-                        HorizontalDivider()
+                        GlassDivider()
                     }
                     MenuItem("Umbenennen") { dismiss(); Dialogs.rename = app }
                     MenuItem("Vom Homescreen entfernen") { dismiss(); HomeStore.update { it.removeAt(placed.loc) } }
@@ -353,12 +353,8 @@ private fun HomeItemView(
                     MenuItem("Ordner entfernen") { dismiss(); HomeStore.update { it.removeAt(placed.loc) } }
                 }
             }
-            HorizontalDivider()
-            Text(
-                "Zum Verschieben lange drücken und ziehen",
-                fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).widthIn(max = 220.dp),
-            )
+            GlassDivider()
+            GlassHint("Zum Verschieben lange drücken und ziehen")
         }
     }
 }

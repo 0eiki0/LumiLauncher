@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -118,6 +117,7 @@ fun AppIcon(
     menu: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    val anchor = remember { MenuAnchor() }
     val density = LocalDensity.current
     val iconPx = with(density) { iconSize.toPx() }
     val shortcuts = remember(menuOpen) { if (menuOpen) AppRepository.shortcuts(app) else emptyList<ShortcutInfo>() }
@@ -125,6 +125,7 @@ fun AppIcon(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
+            .onGloballyPositioned(anchor::update)
             .itemGestures(
                 key = app.key,
                 onTap = { AppRepository.launch(app); onLaunched() },
@@ -148,16 +149,13 @@ fun AppIcon(
                 modifier = Modifier.widthIn(max = iconSize + 24.dp),
             )
         }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+        GlassMenu(expanded = menuOpen, anchor = anchor, onDismiss = { menuOpen = false }) {
             val dismiss = { menuOpen = false }
             if (shortcuts.isNotEmpty()) {
                 shortcuts.forEach { s ->
-                    DropdownMenuItem(
-                        text = { Text((s.shortLabel ?: s.longLabel ?: "").toString()) },
-                        onClick = { dismiss(); AppRepository.startShortcut(s) },
-                    )
+                    GlassItem((s.shortLabel ?: s.longLabel ?: "").toString()) { dismiss(); AppRepository.startShortcut(s) }
                 }
-                HorizontalDivider()
+                GlassDivider()
             }
             menu(dismiss)
             MenuItem("Umbenennen") { dismiss(); Dialogs.rename = app }
@@ -166,6 +164,4 @@ fun AppIcon(
 }
 
 @Composable
-fun MenuItem(text: String, onClick: () -> Unit) {
-    DropdownMenuItem(text = { Text(text) }, onClick = onClick)
-}
+fun MenuItem(text: String, onClick: () -> Unit) = GlassItem(text, onClick)

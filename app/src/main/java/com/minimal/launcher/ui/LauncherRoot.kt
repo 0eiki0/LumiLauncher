@@ -258,7 +258,7 @@ private fun RemoveZone(state: DragState, geometry: HomeGeometry) {
             .background(Brush.verticalGradient(listOf(color, Color.Transparent)))
             .onGloballyPositioned { geometry.removeZone = it.boundsInRoot() }
             .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(top = 4.dp, bottom = 8.dp),
+            .padding(top = 2.dp, bottom = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(if (state.external) "✕  Abbrechen" else "✕  Entfernen", style = OnWallpaper.copy(fontSize = 15.sp))

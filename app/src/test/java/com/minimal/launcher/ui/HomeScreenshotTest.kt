@@ -32,6 +32,9 @@ import com.minimal.launcher.home.Loc
 import com.minimal.launcher.widgets.WidgetController
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.Assume.assumeTrue
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.test.espresso.Espresso
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,6 +82,16 @@ class HomeScreenshotTest {
         }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("$out/1_seite1.png")
+        // Kontextmenü im Glas-Look (alle Fenster, also auch das Menü-Fenster)
+        val firstApp = result.layout.items.firstOrNull { it.item is AppItem && (it.loc as? Loc.Page)?.page == 0 }
+        if (firstApp != null) {
+            val label = AppRepository.apps.value.first { it.key == (firstApp.item as AppItem).key }.label
+            compose.onAllNodesWithContentDescription(label)[0].performTouchInput { down(center); advanceEventTime(900); move(); up() }
+            compose.waitForIdle()
+            captureScreenRoboImage("$out/1b_menu.png")
+            Espresso.pressBack()
+            compose.waitForIdle()
+        }
         compose.onRoot().performTouchInput { swipeLeft() }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("$out/2_seite2.png")
