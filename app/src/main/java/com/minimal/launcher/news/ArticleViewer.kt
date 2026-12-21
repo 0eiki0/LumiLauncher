@@ -71,7 +71,9 @@ object ArticleViewer {
     }
 
     private fun openSheet(activity: Activity, uri: Uri) {
-        val height = (activity.resources.displayMetrics.heightPixels * 0.88f).toInt()
+        // Volle Bildschirmhöhe: Chrome begrenzt das Fenster selbst auf den Platz unter der Statusleiste,
+        // es bleibt aber ein Fenster, das sich nach unten wegwischen lässt.
+        val height = activity.windowManager.currentWindowMetrics.bounds.height()
         val dark = CustomTabColorSchemeParams.Builder().setToolbarColor(0xFF1E1F24.toInt()).build()
         // Ohne fertige Verbindung geht es auch: das Fenster braucht nur den Start "mit Ergebnis".
         val builder = session?.let { CustomTabsIntent.Builder(it) } ?: CustomTabsIntent.Builder()
