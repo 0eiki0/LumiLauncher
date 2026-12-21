@@ -70,6 +70,32 @@ data class HomeLayout(val items: List<Placed> = emptyList(), val pageCount: Int 
         },
     )
 
+    /** Alle App-Schlüssel, auch die in Ordnern. */
+    fun appKeys(): List<String> = items.flatMap {
+        when (val i = it.item) {
+            is AppItem -> listOf(i.key)
+            is FolderItem -> i.apps
+        }
+    }
+
+    /**
+     * Ersetzt App-Schlüssel (alt -> neu) an Ort und Stelle. Gibt es die neue App schon oder zeigen mehrere alte
+     * Schlüssel auf sie, bleibt nur ein Eintrag: der vorhandene, sonst der zuletzt abgelegte.
+     */
+    fun replaceKeys(renamed: Map<String, String>): HomeLayout =
+        appKeys().filter { it in renamed }.asReversed().fold(this) { l, old ->
+            val new = renamed.getValue(old)
+            if (l.containsApp(new)) l.removeApp(old)
+            else l.copy(
+                items = l.items.map { pl ->
+                    when (val i = pl.item) {
+                        is AppItem -> if (i.key == old) pl.copy(item = AppItem(new)) else pl
+                        is FolderItem -> pl.copy(item = i.copy(apps = i.apps.map { if (it == old) new else it }))
+                    }
+                },
+            )
+        }
+
     fun removeItem(id: String): HomeLayout = copy(items = items.filterNot { it.item.id == id })
 
     fun removeAt(loc: Loc): HomeLayout = copy(items = items.filterNot { it.loc == loc })
@@ -205,4 +231,18 @@ data class HomeLayout(val items: List<Placed> = emptyList(), val pageCount: Int 
             else -> pl
         }
     }
+}
+
+/**
+ * Findet Apps, deren Starteintrag jetzt anders heißt, z. B. weil sie ihr Icon gewechselt haben (Duolingo macht das
+ * je nach Lernstand). [stored] sind gemerkte Schlüssel "paket/aktivität#benutzer", [available] die aktuell vorhandenen.
+ * Nur wenn das Paket genau einen Starteintrag hat, ist die Zuordnung eindeutig.
+ */
+fun findRenamedApps(stored: Collection<String>, available: Collection<String>): Map<String, String> {
+    fun owner(key: String) = key.substringBefore('/') to key.substringAfterLast('#')
+    val present = available.toSet()
+    val missing = stored.filter { it !in present }
+    if (missing.isEmpty()) return emptyMap()
+    val byOwner = present.groupBy(::owner)
+    return missing.mapNotNull { old -> byOwner[owner(old)]?.singleOrNull()?.let { old to it } }.toMap()
 }

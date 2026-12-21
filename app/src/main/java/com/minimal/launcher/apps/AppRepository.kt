@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.minimal.launcher.Prefs
 import com.minimal.launcher.home.HomeStore
+import com.minimal.launcher.home.findRenamedApps
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -142,8 +143,16 @@ object AppRepository {
             val list = loadMutex.withLock {
                 // Beim Start zuerst die Apps auf dem Homescreen zeigen, der Rest folgt gleich danach
                 val firstRun = _apps.value.isEmpty()
-                val list = withLabels(load(onHomeReady = { if (firstRun) _apps.value = withLabels(it) }))
+                // Vor dem Abfragen leeren: was sich danach ändert, löst ein neues Laden aus
+                while (true) { val outdated = dirty.poll() ?: break; iconCache.keys.removeIf(outdated) }
+                val found = findActivities()
+                val keys = found.map { it.first }
+                if (firstRun) followRenamed(keys)
+                val loaded = load(found, onHomeReady = { if (firstRun) _apps.value = withLabels(it) })
                 ensureActive()
+                // Erst jetzt, damit das alte Icon stehen bleibt, bis das neue fertig ist
+                if (!firstRun) followRenamed(keys)
+                val list = withLabels(loaded)
                 _apps.value = list
                 list
             }
@@ -153,18 +162,41 @@ object AppRepository {
         }
     }
 
-    private suspend fun load(onHomeReady: (List<AppEntry>) -> Unit): List<AppEntry> = coroutineScope {
-        while (true) { val outdated = dirty.poll() ?: break; iconCache.keys.removeIf(outdated) }
-        val mono = Prefs.monochromeIcons
-        if (iconCacheMono != mono) { iconCache.clear(); iconCacheMono = mono }
+    /** Hat eine App ihren Starteintrag gewechselt, behält sie Platz, eigenen Namen und Ausblendung. */
+    internal suspend fun followRenamed(available: List<String>) {
+        val stored = HomeStore.layout.appKeys() + Prefs.hiddenApps + Prefs.customLabels.keys
+        if (findRenamedApps(stored, available).isEmpty()) return
+        withContext(Dispatchers.Main) {
+            // Neu bestimmen: der Nutzer kann inzwischen etwas verschoben haben
+            val renamed = findRenamedApps(HomeStore.layout.appKeys() + Prefs.hiddenApps + Prefs.customLabels.keys, available)
+            if (HomeStore.layout.appKeys().any { it in renamed }) HomeStore.update { it.replaceKeys(renamed) }
+            if (Prefs.hiddenApps.any { it in renamed }) Prefs.hiddenApps = Prefs.hiddenApps.map { renamed[it] ?: it }.distinct()
+            val labels = Prefs.customLabels
+            if (labels.keys.any { it in renamed }) {
+                Prefs.customLabels = labels.filterKeys { it in renamed }.mapKeys { renamed.getValue(it.key) } +
+                    labels.filterKeys { it !in renamed }
+            }
+        }
+    }
+
+    private fun findActivities(): List<Pair<String, LauncherActivityInfo>> {
         val me = Process.myUserHandle()
-        val found = launcherApps.profiles.flatMap { user ->
+        return launcherApps.profiles.flatMap { user ->
             if (user != me && runCatching { userManager.isQuietModeEnabled(user) }.getOrDefault(false)) {
                 return@flatMap emptyList()
             }
             val serial = userManager.getSerialNumberForUser(user)
             launcherApps.getActivityList(null, user).map { "${it.componentName.flattenToShortString()}#$serial" to it }
         }
+    }
+
+    private suspend fun load(
+        found: List<Pair<String, LauncherActivityInfo>>,
+        onHomeReady: (List<AppEntry>) -> Unit,
+    ): List<AppEntry> = coroutineScope {
+        val mono = Prefs.monochromeIcons
+        if (iconCacheMono != mono) { iconCache.clear(); iconCacheMono = mono }
+        val me = Process.myUserHandle()
         // Icons auf mehreren Kernen zeichnen
         suspend fun entries(infos: List<Pair<String, LauncherActivityInfo>>) = infos.map { (key, info) ->
             async {

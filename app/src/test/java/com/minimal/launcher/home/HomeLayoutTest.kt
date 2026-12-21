@@ -126,4 +126,31 @@ class HomeLayoutTest {
         assertEquals(AppItem("neu"), l.at(target)?.item)
         assertEquals(AppItem("weg"), l.at(Loc.Page(0, 1, 0))?.item)
     }
+
+    @Test
+    fun appThatChangedItsLauncherEntryKeepsItsPlace() {
+        val stored = listOf("duo/.A#0", "duo/.A#10", "two/.X#0", "gone/.A#0", "ok/.A#0")
+        val available = listOf("duo/.B#0", "two/.Y#0", "two/.Z#0", "ok/.A#0", "ok/.B#0")
+        // Anderes Profil, mehrdeutig, deinstalliert und unverändert bleiben, wie sie sind
+        val renamed = findRenamedApps(stored, available)
+        assertEquals(mapOf("duo/.A#0" to "duo/.B#0"), renamed)
+
+        val spot = Loc.Page(0, 2, 3)
+        val folder = FolderItem("f", "X", listOf("ok/.A#0", "duo/.A#0"))
+        assertEquals("duo/.B#0", (HomeLayout(listOf(Placed(AppItem("duo/.A#0"), spot))).replaceKeys(renamed).at(spot)?.item as AppItem).key)
+        assertEquals(
+            listOf("ok/.A#0", "duo/.B#0"),
+            (HomeLayout(listOf(Placed(folder, spot))).replaceKeys(renamed).at(spot)?.item as FolderItem).apps,
+        )
+    }
+
+    @Test
+    fun leftoverEntriesOfTheSameAppAreMerged() {
+        val old = Placed(AppItem("duo/.A#0"), Loc.Page(0, 0, 1))
+        val newer = Placed(AppItem("duo/.B#0"), Loc.Page(0, 3, 3))
+        val renamed = mapOf("duo/.A#0" to "duo/.C#0", "duo/.B#0" to "duo/.C#0")
+        assertEquals(listOf(newer.copy(item = AppItem("duo/.C#0"))), HomeLayout(listOf(old, newer)).replaceKeys(renamed).items)
+        val present = Placed(AppItem("duo/.C#0"), Loc.Dock(1))
+        assertEquals(listOf(present), HomeLayout(listOf(old, present, newer)).replaceKeys(renamed).items)
+    }
 }
