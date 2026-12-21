@@ -59,6 +59,9 @@ object WeatherRepository {
     private val _state = MutableStateFlow(WeatherState())
     val state: StateFlow<WeatherState> = _state
 
+    /** Nur für Tests. */
+    internal fun setStateForTest(state: WeatherState) { _state.value = state }
+
     private const val MAX_AGE_MS = 30 * 60 * 1000L
 
     fun init(context: Context) {

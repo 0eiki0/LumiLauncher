@@ -29,7 +29,12 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
-fun WeatherWidget(compact: Boolean = false, forecast: Boolean = Prefs.showForecast) {
+fun WeatherWidget(
+    compact: Boolean = false,
+    forecast: Boolean = Prefs.showForecast,
+    alignEnd: Boolean = compact,
+    scale: Float = Prefs.weatherScale / 100f,
+) {
     val context = LocalContext.current
     val state by WeatherRepository.state.collectAsState()
     val w = state.weather
@@ -46,7 +51,7 @@ fun WeatherWidget(compact: Boolean = false, forecast: Boolean = Prefs.showForeca
         }
         Text(
             text,
-            style = OnWallpaper.copy(fontSize = 15.sp),
+            style = OnWallpaper.copy(fontSize = 15.sp * scale),
             modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
                 if (state.needsSetup) openSettings() else WeatherRepository.refresh(force = true)
             }.padding(vertical = 4.dp),
@@ -60,15 +65,15 @@ fun WeatherWidget(compact: Boolean = false, forecast: Boolean = Prefs.showForeca
             Modifier.clip(RoundedCornerShape(12.dp)).clickable { WeatherRepository.refresh(force = true) }.padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(horizontalAlignment = Alignment.End) {
+            Column(horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(symbol, style = OnWallpaper.copy(fontSize = 22.sp))
+                    Text(symbol, style = OnWallpaper.copy(fontSize = 22.sp * scale))
                     Spacer(Modifier.width(8.dp))
-                    Text("${w.temp.roundToInt()}°", style = OnWallpaper.copy(fontSize = 32.sp, fontWeight = FontWeight.Light))
+                    Text("${w.temp.roundToInt()}°", style = OnWallpaper.copy(fontSize = 32.sp * scale, fontWeight = FontWeight.Light))
                 }
-                Text(description, style = OnWallpaper.copy(fontSize = 13.sp))
+                Text(description, style = OnWallpaper.copy(fontSize = 13.sp * scale))
                 if (w.place.isNotEmpty()) {
-                    Text(w.place, style = OnWallpaper.copy(fontSize = 12.sp, color = OnWallpaper.color.copy(alpha = 0.75f)))
+                    Text(w.place, style = OnWallpaper.copy(fontSize = 12.sp * scale, color = OnWallpaper.color.copy(alpha = 0.75f)))
                 }
             }
         }
@@ -79,32 +84,46 @@ fun WeatherWidget(compact: Boolean = false, forecast: Boolean = Prefs.showForeca
             .clip(RoundedCornerShape(12.dp))
             .clickable { WeatherRepository.refresh(force = true) }
             .padding(vertical = 4.dp),
+        horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(symbol, style = OnWallpaper.copy(fontSize = 34.sp))
+            Text(symbol, style = OnWallpaper.copy(fontSize = 34.sp * scale))
             Spacer(Modifier.width(14.dp))
-            Text("${w.temp.roundToInt()}°", style = OnWallpaper.copy(fontSize = 40.sp, fontWeight = FontWeight.Light))
+            Text("${w.temp.roundToInt()}°", style = OnWallpaper.copy(fontSize = 40.sp * scale, fontWeight = FontWeight.Light))
             Spacer(Modifier.width(14.dp))
             Column {
-                Text(description, style = OnWallpaper.copy(fontSize = 15.sp))
+                Text(description, style = OnWallpaper.copy(fontSize = 15.sp * scale))
                 val detail = buildList {
                     if (w.place.isNotEmpty()) add(w.place)
                     add("gefühlt ${w.apparent.roundToInt()}°")
                 }.joinToString(" · ")
-                Text(detail, style = OnWallpaper.copy(fontSize = 13.sp, color = OnWallpaper.color.copy(alpha = 0.75f)))
+                Text(detail, style = OnWallpaper.copy(fontSize = 13.sp * scale, color = OnWallpaper.color.copy(alpha = 0.75f)))
             }
         }
-        if (forecast && w.days.size > 1) {
-            Spacer(Modifier.padding(top = 10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                w.days.take(5).forEachIndexed { i, d ->
-                    val (sym, _) = WeatherRepository.describe(d.code)
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        val label = if (i == 0) "Heute" else d.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
-                        Text(label, style = OnWallpaper.copy(fontSize = 12.sp, color = OnWallpaper.color.copy(alpha = 0.75f)))
-                        Text(sym, style = OnWallpaper.copy(fontSize = 18.sp))
-                        Text("${d.max.roundToInt()}° ${d.min.roundToInt()}°", style = OnWallpaper.copy(fontSize = 12.sp))
-                    }
+        if (forecast) ForecastRow(w, scale)
+    }
+}
+
+/** Vorhersage für die nächsten Tage (einzeln, wenn Wetter und VPN nebeneinanderstehen). */
+@Composable
+fun WeatherForecast(scale: Float = Prefs.weatherScale / 100f) {
+    val state by WeatherRepository.state.collectAsState()
+    state.weather?.let { ForecastRow(it, scale) }
+}
+
+@Composable
+private fun ForecastRow(w: com.minimal.launcher.weather.Weather, scale: Float) {
+    if (w.days.size <= 1) return
+    Column {
+        Spacer(Modifier.padding(top = 10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+            w.days.take(5).forEachIndexed { i, d ->
+                val (sym, _) = WeatherRepository.describe(d.code)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    val label = if (i == 0) "Heute" else d.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
+                    Text(label, style = OnWallpaper.copy(fontSize = 12.sp * scale, color = OnWallpaper.color.copy(alpha = 0.75f)))
+                    Text(sym, style = OnWallpaper.copy(fontSize = 18.sp * scale))
+                    Text("${d.max.roundToInt()}° ${d.min.roundToInt()}°", style = OnWallpaper.copy(fontSize = 12.sp * scale))
                 }
             }
         }

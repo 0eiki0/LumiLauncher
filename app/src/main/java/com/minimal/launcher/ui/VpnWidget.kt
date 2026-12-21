@@ -1,0 +1,150 @@
+package com.minimal.launcher.ui
+
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.minimal.launcher.settings.SettingsActivity
+import com.minimal.launcher.vpn.RateMeter
+import com.minimal.launcher.vpn.VpnInfo
+import com.minimal.launcher.vpn.VpnState
+import com.minimal.launcher.vpn.VpnStatus
+import com.minimal.launcher.vpn.formatBytes
+import com.minimal.launcher.vpn.formatDuration
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+/** Liest den VPN-Status alle 2 Sekunden, solange der Homescreen sichtbar ist. */
+@Composable
+fun rememberVpnInfo(): VpnInfo? {
+    val context = LocalContext.current.applicationContext
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val meter = remember { RateMeter() }
+    val info by produceState<VpnInfo?>(null, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                value = withContext(Dispatchers.IO) { meter.apply(VpnStatus.read(context)) }
+                delay(2_000)
+            }
+        }
+    }
+    return info
+}
+
+internal fun VpnState.color(): Color = when (this) {
+    VpnState.PROTECTED -> Color(0xFF4ADE80)
+    VpnState.PARTIAL, VpnState.CONNECTING -> Color(0xFFFBBF24)
+    VpnState.BLOCKED -> Color(0xFFF87171)
+    VpnState.OFF -> Color(0xFFB0B0B0)
+}
+
+internal fun VpnInfo.title(): String = when (source) {
+    VpnInfo.Source.SYSTEM -> if (state == VpnState.OFF) "VPN aus" else "VPN aktiv"
+    VpnInfo.Source.WARDEN -> when (state) {
+        VpnState.PROTECTED -> "Geschützt"
+        VpnState.PARTIAL -> "Teilweise geschützt"
+        VpnState.CONNECTING -> "Verbinde …"
+        VpnState.BLOCKED -> "Internet gesperrt"
+        VpnState.OFF -> "Nicht verbunden"
+    }
+}
+
+/** Zweite Zeile: Verbindung und Netz. */
+internal fun VpnInfo.subtitle(): String? = buildList {
+    connection?.let { add(it) }
+    when (networkType) {
+        "wifi" -> add(network ?: "WLAN")
+        "mobile" -> add("Mobilfunk")
+        else -> network?.let { add(it) }
+    }
+}.joinToString(" · ").ifEmpty { if (source == VpnInfo.Source.SYSTEM && state == VpnState.OFF) null else if (source == VpnInfo.Source.SYSTEM) "Android" else null }
+
+internal fun VpnInfo.rateLine(): String? {
+    val up = state == VpnState.PROTECTED || state == VpnState.PARTIAL || source == VpnInfo.Source.SYSTEM
+    if (!up) return null
+    val rx = rxRate ?: return "↓ –  ↑ –"
+    return "↓ ${formatBytes(rx, true)}  ↑ ${formatBytes(txRate ?: 0, true)}"
+}
+
+internal fun VpnInfo.detailLine(now: Long = System.currentTimeMillis()): String? {
+    if (source != VpnInfo.Source.WARDEN) return null
+    return when (state) {
+        VpnState.PROTECTED, VpnState.PARTIAL -> buildList {
+            if (upSince > 0) add("seit ${formatDuration(now - upSince)}")
+            add(formatBytes(rxTotal + txTotal))
+        }.joinToString(" · ")
+        VpnState.BLOCKED, VpnState.OFF -> if (automatic) "Automatik an" else error
+        VpnState.CONNECTING -> null
+    }
+}
+
+private fun openVpn(context: Context) {
+    val intent = when {
+        VpnStatus.wardenInstalled(context) && !VpnStatus.hasPermission(context) ->
+            Intent(context, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SECTION, "vpn")
+        VpnStatus.wardenInstalled(context) -> context.packageManager.getLaunchIntentForPackage(VpnStatus.WARDEN_PACKAGE)
+        else -> Intent(Settings.ACTION_VPN_SETTINGS)
+    } ?: return
+    runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/**
+ * VPN-Anzeige im Kopfbereich.
+ * @param alignEnd rechtsbündig (wenn sie auf der rechten Seite steht)
+ * @param scale Schriftgröße, 1 = normal
+ */
+@Composable
+fun VpnWidget(info: VpnInfo?, compact: Boolean, alignEnd: Boolean, scale: Float, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val dim = OnWallpaper.color.copy(alpha = 0.75f)
+    Column(
+        modifier.clip(RoundedCornerShape(12.dp)).clickable { openVpn(context) }.padding(4.dp),
+        horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
+    ) {
+        if (info == null) {
+            Text("VPN", style = OnWallpaper.copy(fontSize = 15.sp * scale))
+            return@Column
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(9.dp * scale).clip(CircleShape).background(info.state.color()))
+            Spacer(Modifier.width(7.dp))
+            Text(
+                info.title(),
+                style = OnWallpaper.copy(fontSize = (if (compact) 17.sp else 20.sp) * scale, fontWeight = FontWeight.Medium),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        val small = OnWallpaper.copy(fontSize = (if (compact) 12.sp else 13.sp) * scale, color = dim)
+        info.subtitle()?.let { Text(it, style = small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        info.rateLine()?.let { Text(it, style = small.copy(color = OnWallpaper.color), maxLines = 1) }
+        if (!compact) info.detailLine()?.let { Text(it, style = small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    }
+}

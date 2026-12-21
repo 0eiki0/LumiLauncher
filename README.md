@@ -18,6 +18,8 @@ Ein minimalistischer Android-Launcher für das Pixel 10 (Android 13 oder neuer),
   - **Lesen im Fenster:** Beiträge öffnen sich als Fenster über dem Launcher (Chrome Custom Tab, nach oben ziehbar). Ohne Chrome oder wenn abgeschaltet, öffnet sich der normale Browser.
   - **Unschärfe:** wie stark das Hintergrundbild hinter der News-Seite und hinter Menüs/Ordnern weichgezeichnet wird, ist unter *Lumi-Einstellungen* einstellbar.
 - **App-Drawer:** nach oben wischen zeigt alle Apps, mit lokaler Suche (keine Google-Suche). Enter startet den ersten Treffer. Apps lassen sich direkt aus dem Drawer auf den Homescreen ziehen.
+- **VPN-Anzeige:** im Kopfbereich gegenüber vom Wetter, die Uhr steht in der Mitte. Mit [VPN Warden](https://github.com/0eiki0/VPN-Warden) zeigt sie Status (Geschützt, Teilweise geschützt, Verbinde, Internet gesperrt, Nicht verbunden), Verbindung, Netz und Datenrate des Tunnels; dafür einmal unter *Lumi-Einstellungen → VPN-Anzeige* den Zugriff erlauben. Ohne VPN Warden nur, ob irgendein VPN aktiv ist, und die Datenrate des ganzen Geräts. Tippen öffnet VPN Warden.
+- **Wetter:** links oder rechts, Schriftgröße 80–160 % (*Lumi-Einstellungen → Wetter → Darstellung*). Die VPN-Anzeige hat einen eigenen Regler.
 - **Benachrichtigungen am Icon:** ein Punkt oder die Anzahl offener Benachrichtigungen, auch an Ordnern (Summe). Farbe und Stil einstellbar unter *Lumi-Einstellungen → App-Symbole* (Farbe des App-Icons, Systemfarbe, Vorgaben oder eigene Farbe). Braucht einmalig den Benachrichtigungszugriff. Bei nicht aus dem Play Store installierten Apps verlangt Android vorher unter *App-Info → ⋮ → Eingeschränkte Einstellungen zulassen* eine Freigabe.
 - **Apps umbenennen:** lange auf eine App drücken → „Umbenennen“. Der eigene Name gilt überall (Homescreen, Ordner, Drawer, Suche); „Zurücksetzen“ stellt den Originalnamen wieder her. Eigene Namen aus Lawnchair werden beim Import übernommen.
 
@@ -96,7 +98,8 @@ app/src/main/java/com/minimal/launcher/
   weather/                 Open-Meteo-Wetter, Ortssuche, Standort
   news/                    RSS-/Atom-Parser, Feeds, Titelbilder, Gesehen-Liste, Lese-Fenster
   widgets/                 Android-Widget-Host (AppWidgetHost)
-  ui/                      Homescreen, Drawer, News, Wetter, Widgets
+  ui/                      Homescreen, Drawer, News, Wetter, VPN-Anzeige, Widgets
+  vpn/                     VPN-Status (VPN Warden oder Android) und Datenrate
   settings/                Einstellungs-Activity
 ```
 

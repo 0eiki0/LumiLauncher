@@ -46,6 +46,8 @@ import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.MoveToInbox
+import androidx.compose.material.icons.outlined.VpnKey
+import com.minimal.launcher.vpn.VpnStatus
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -82,6 +84,7 @@ enum class SettingsPage(val title: String, val icon: ImageVector) {
     Symbols("App-Symbole", Icons.Outlined.Apps),
     Weather("Wetter", Icons.Outlined.Cloud),
     News("News", Icons.Outlined.Newspaper),
+    Vpn("VPN-Anzeige", Icons.Outlined.VpnKey),
     Hidden("Ausgeblendete Apps", Icons.Outlined.VisibilityOff),
     Import("Von Lawnchair übernehmen", Icons.Outlined.MoveToInbox),
     Updates("Updates", Icons.Outlined.SystemUpdate),
@@ -94,6 +97,7 @@ enum class SettingsPage(val title: String, val icon: ImageVector) {
             "update" -> Updates
             "news" -> News
             "home" -> Home
+            "vpn" -> Vpn
             else -> null
         }
     }
@@ -170,6 +174,7 @@ private fun Overview(onOpen: (SettingsPage) -> Unit) {
             Group {
                 NavRow(SettingsPage.Weather, weatherSummary(), onOpen)
                 NavRow(SettingsPage.News, newsSummary(), onOpen)
+                NavRow(SettingsPage.Vpn, vpnSummary(LocalContext.current), onOpen)
             }
         }
 
@@ -203,6 +208,13 @@ private fun weatherSummary(): String = when {
     Prefs.weatherUseLocation -> "Aktueller Standort"
     Prefs.weatherCity.isNotEmpty() -> Prefs.weatherCity
     else -> "Kein Ort gewählt"
+}
+
+private fun vpnSummary(context: android.content.Context): String = when {
+    !Prefs.vpnEnabled -> "Aus"
+    VpnStatus.wardenInstalled(context) && VpnStatus.hasPermission(context) -> "VPN Warden · ${if (Prefs.weatherLeft) "rechts" else "links"}"
+    VpnStatus.wardenInstalled(context) -> "Zugriff auf VPN Warden fehlt"
+    else -> "Nur Android-Status"
 }
 
 private fun newsSummary(): String {
@@ -306,6 +318,7 @@ private fun SubPage(page: SettingsPage, onBack: () -> Unit) {
                 SettingsPage.Symbols -> iconsPage()
                 SettingsPage.Weather -> weatherPage()
                 SettingsPage.News -> newsPage()
+                SettingsPage.Vpn -> vpnPage()
                 SettingsPage.Hidden -> hiddenPage()
                 SettingsPage.Import -> importPage()
                 SettingsPage.Updates -> item { Card { UpdateSettings() } }
@@ -448,6 +461,7 @@ private fun LazyListScope.weatherPage() {
         }
     }
     item { Card("Ort") { WeatherLocationSettings(); Spacer(Modifier.height(8.dp)) } }
+    item { Card("Darstellung") { WeatherAppearanceSettings() } }
     item {
         Card("Anzeige") {
             SwitchRow("Vorhersage für die nächsten Tage", null, Prefs.showForecast) { Prefs.showForecast = it }
@@ -457,6 +471,16 @@ private fun LazyListScope.weatherPage() {
             }
         }
     }
+}
+
+private fun LazyListScope.vpnPage() {
+    item {
+        Card {
+            SwitchRow("VPN-Anzeige auf dem Homescreen", "Gegenüber vom Wetter, die Uhr steht in der Mitte", Prefs.vpnEnabled) { Prefs.vpnEnabled = it }
+        }
+    }
+    item { Card("Datenquelle") { VpnSourceSettings() } }
+    if (Prefs.vpnEnabled) item { Card("Darstellung") { VpnAppearanceSettings() } }
 }
 
 private fun LazyListScope.newsPage() {

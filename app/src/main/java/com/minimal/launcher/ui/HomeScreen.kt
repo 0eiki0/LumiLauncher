@@ -171,15 +171,7 @@ private fun HeaderArea(height: Dp, widgets: WidgetController, editMode: Boolean,
                 TextButton(onClick = onEditDone) { Text("Fertig") }
             }
         }
-        if (compact) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { if (Prefs.showClock) ClockHeader(compact = true) }
-                if (Prefs.weatherEnabled) WeatherWidget(compact = true)
-            }
-        } else {
-            if (Prefs.showClock) ClockHeader(compact = false)
-            if (Prefs.weatherEnabled) WeatherWidget(compact = false, forecast = Prefs.showForecast && height > 250.dp)
-        }
+        HeaderInfo(compact = compact, tall = height > 250.dp)
         WidgetArea(controller = widgets, editMode = editMode)
     }
 }
@@ -390,8 +382,64 @@ fun FolderIcon(folder: FolderItem, apps: Map<String, AppEntry>, size: Dp) {
     }
 }
 
+/**
+ * Uhr, Wetter und VPN-Anzeige. Wetter und VPN stehen an den beiden Seiten (Wetter links oder rechts,
+ * einstellbar), die Uhr dazwischen. Ohne VPN-Anzeige steht die Uhr auf der freien Seite.
+ */
 @Composable
-private fun ClockHeader(compact: Boolean) {
+private fun HeaderInfo(compact: Boolean, tall: Boolean) {
+    val weather = Prefs.weatherEnabled
+    val vpn = Prefs.vpnEnabled
+    val clock = Prefs.showClock
+    val weatherLeft = Prefs.weatherLeft
+    val vpnInfo = if (vpn) rememberVpnInfo() else null
+    val vpnScale = Prefs.vpnScale / 100f
+
+    @Composable
+    fun Weather(alignEnd: Boolean, full: Boolean) =
+        WeatherWidget(compact = !full, forecast = false, alignEnd = alignEnd)
+
+    @Composable
+    fun Vpn(alignEnd: Boolean) = VpnWidget(vpnInfo, compact = compact, alignEnd = alignEnd, scale = vpnScale)
+
+    if (compact) {
+        // Eine Zeile: [links] [Uhr] [rechts]
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (vpn) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (weatherLeft) { if (weather) Weather(alignEnd = false, full = false) } else Vpn(alignEnd = false)
+                }
+                if (clock) ClockHeader(compact = true, align = Alignment.CenterHorizontally, small = true)
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    if (weatherLeft) Vpn(alignEnd = true) else if (weather) Weather(alignEnd = true, full = false)
+                }
+            } else {
+                if (weatherLeft && weather) Weather(alignEnd = false, full = false)
+                Box(Modifier.weight(1f), contentAlignment = if (weatherLeft) Alignment.CenterEnd else Alignment.CenterStart) {
+                    if (clock) ClockHeader(compact = true, align = if (weatherLeft) Alignment.End else Alignment.Start)
+                }
+                if (!weatherLeft && weather) Weather(alignEnd = true, full = false)
+            }
+        }
+    } else {
+        // Mehr Platz: Uhr oben, darunter Wetter und VPN nebeneinander, darunter die Vorhersage
+        if (clock) ClockHeader(compact = false)
+        if (weather || vpn) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (weatherLeft) { if (weather) Weather(alignEnd = false, full = true) } else if (vpn) Vpn(alignEnd = false)
+                }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    if (weatherLeft) { if (vpn) Vpn(alignEnd = true) } else if (weather) Weather(alignEnd = true, full = true)
+                }
+            }
+        }
+        if (weather && tall && Prefs.showForecast) WeatherForecast()
+    }
+}
+
+@Composable
+private fun ClockHeader(compact: Boolean, align: Alignment.Horizontal = Alignment.Start, small: Boolean = false) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val now by produceState(LocalDateTime.now(), lifecycle) {
@@ -403,19 +451,19 @@ private fun ClockHeader(compact: Boolean) {
         }
     }
     val timeFmt = remember { DateTimeFormatter.ofPattern("HH:mm") }
-    val dateFmt = remember { DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.getDefault()) }
+    val dateFmt = remember(small) { DateTimeFormatter.ofPattern(if (small) "EE, d. MMM" else "EEEE, d. MMMM", Locale.getDefault()) }
 
-    Column {
+    Column(horizontalAlignment = align) {
         Text(
             text = now.format(timeFmt),
-            style = OnWallpaper.copy(fontSize = if (compact) 50.sp else 72.sp, fontWeight = FontWeight.Thin, letterSpacing = (-1).sp),
+            style = OnWallpaper.copy(fontSize = if (small) 44.sp else if (compact) 50.sp else 72.sp, fontWeight = FontWeight.Thin, letterSpacing = (-1).sp),
             modifier = Modifier.clickable {
                 runCatching { context.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             },
         )
         Text(
             text = now.format(dateFmt),
-            style = OnWallpaper.copy(fontSize = if (compact) 14.sp else 17.sp, fontWeight = FontWeight.Normal),
+            style = OnWallpaper.copy(fontSize = if (small) 13.sp else if (compact) 14.sp else 17.sp, fontWeight = FontWeight.Normal),
             modifier = Modifier.clickable {
                 runCatching {
                     val uri = CalendarContract.CONTENT_URI.buildUpon().appendPath("time")

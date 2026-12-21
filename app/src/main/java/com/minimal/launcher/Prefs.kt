@@ -51,6 +51,13 @@ object Prefs {
 
     // Wetter
     var weatherEnabled by boolPref("weather", true)
+    /** Wetter links statt rechts im Kopfbereich (die andere Seite bekommt die VPN-Anzeige). */
+    var weatherLeft by boolPref("weather_left", false)
+    /** Schriftgröße des Wetters in Prozent. */
+    var weatherScale by intPref("weather_scale", 100)
+    /** VPN-Anzeige im Kopfbereich. */
+    var vpnEnabled by boolPref("vpn_panel", true)
+    var vpnScale by intPref("vpn_scale", 100)
     var weatherUseLocation by boolPref("weather_loc", false)
     var weatherCity by stringPref("weather_city", "")
     var weatherLat by floatPref("weather_lat", Float.NaN)

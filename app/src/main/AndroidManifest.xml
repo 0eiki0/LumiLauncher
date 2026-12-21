@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- VPN-Anzeige: erkennen, ob ein VPN aktiv ist -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- VPN-Anzeige: Status von VPN Warden lesen (fragt Android einmal nach) -->
+    <uses-permission android:name="de.vpnwaechter.permission.READ_STATUS" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
@@ -10,6 +14,8 @@
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <queries>
+        <!-- VPN Warden: Status für die VPN-Anzeige -->
+        <package android:name="de.vpnwaechter" />
         <!-- Browser, die Beiträge im Fenster (Custom Tab) anzeigen können -->
         <intent>
             <action android:name="android.support.customtabs.action.CustomTabsService" />
