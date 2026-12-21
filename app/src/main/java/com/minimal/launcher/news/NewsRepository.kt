@@ -1,0 +1,184 @@
+package com.minimal.launcher.news
+
+import android.text.Html
+import android.util.Xml
+import com.minimal.launcher.Http
+import com.minimal.launcher.Prefs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.xmlpull.v1.XmlPullParser
+import java.io.ByteArrayInputStream
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+data class Feed(val name: String, val url: String, val enabled: Boolean = true)
+
+data class Article(
+    val title: String,
+    val link: String,
+    val source: String,
+    val published: Instant?,
+    val summary: String,
+)
+
+data class NewsState(
+    val articles: List<Article> = emptyList(),
+    val loading: Boolean = false,
+    val failedFeeds: List<String> = emptyList(),
+    val updatedAt: Long = 0,
+)
+
+object NewsRepository {
+    val Presets = listOf(
+        Feed("Tagesschau", "https://www.tagesschau.de/xml/rss2/"),
+        Feed("SPIEGEL", "https://www.spiegel.de/schlagzeilen/index.rss"),
+        Feed("heise online", "https://www.heise.de/rss/heise-atom.xml"),
+        Feed("ZEIT ONLINE", "https://newsfeed.zeit.de/index"),
+        Feed("FAZ", "https://www.faz.net/rss/aktuell/"),
+        Feed("Süddeutsche", "https://rss.sueddeutsche.de/rss/Topthemen"),
+        Feed("golem.de", "https://rss.golem.de/rss.php?feed=RSS2.0"),
+        Feed("t3n", "https://t3n.de/rss.xml"),
+        Feed("BBC News", "https://feeds.bbci.co.uk/news/world/rss.xml"),
+    )
+    val DefaultFeeds = Presets.take(3)
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val _state = MutableStateFlow(NewsState())
+    val state: StateFlow<NewsState> = _state
+
+    private const val MAX_AGE_MS = 15 * 60 * 1000L
+
+    fun invalidate() = _state.update { it.copy(updatedAt = 0) }
+
+    fun refresh(force: Boolean = false) {
+        val s = _state.value
+        if (s.loading) return
+        if (!force && System.currentTimeMillis() - s.updatedAt < MAX_AGE_MS) return
+        _state.update { it.copy(loading = true) }
+        scope.launch {
+            val feeds = Prefs.feeds.filter { it.enabled }
+            val results = feeds.map { feed -> async { runCatching { fetch(feed) } } }.awaitAll()
+            val articles = results.flatMap { it.getOrDefault(emptyList()) }
+                .distinctBy { it.link.ifEmpty { it.title } }
+                .sortedByDescending { it.published ?: Instant.EPOCH }
+                .take(150)
+            val failed = feeds.zip(results).filter { it.second.isFailure }.map { it.first.name }
+            _state.value = NewsState(articles, false, failed, System.currentTimeMillis())
+        }
+    }
+
+    private fun fetch(feed: Feed): List<Article> =
+        parse(Http.get(feed.url), feed.name)
+
+    fun parse(bytes: ByteArray, source: String): List<Article> {
+        val p = Xml.newPullParser()
+        p.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+        p.setInput(ByteArrayInputStream(bytes), null)
+
+        val out = mutableListOf<Article>()
+        var inItem = false
+        var title = ""; var link = ""; var guid = ""; var summary = ""
+        var date: Instant? = null
+
+        var ev = p.eventType
+        while (ev != XmlPullParser.END_DOCUMENT) {
+            if (ev == XmlPullParser.START_TAG) {
+                val name = p.name.lowercase()
+                if (name == "item" || name == "entry") {
+                    inItem = true
+                    title = ""; link = ""; guid = ""; summary = ""; date = null
+                } else if (inItem) {
+                    when (name) {
+                        "title" -> title = readText(p)
+                        "link" -> {
+                            val href = p.getAttributeValue(null, "href")
+                            if (href != null) {
+                                val rel = p.getAttributeValue(null, "rel")
+                                if (rel == null || rel == "alternate") { if (link.isEmpty() || rel == "alternate") link = href }
+                            } else {
+                                val t = readText(p).trim()
+                                if (t.isNotEmpty()) link = t
+                            }
+                        }
+                        "guid", "id" -> guid = readText(p).trim()
+                        "published", "pubdate" -> parseDate(readText(p))?.let { date = it }
+                        "updated", "dc:date" -> parseDate(readText(p))?.let { if (date == null) date = it }
+                        "description", "summary" -> { val t = readText(p); if (summary.isEmpty()) summary = t }
+                    }
+                }
+            } else if (ev == XmlPullParser.END_TAG && inItem) {
+                val name = p.name.lowercase()
+                if (name == "item" || name == "entry") {
+                    inItem = false
+                    val cleanTitle = clean(title)
+                    if (cleanTitle.isNotBlank()) {
+                        out += Article(
+                            title = cleanTitle,
+                            link = link.ifEmpty { guid.takeIf { it.startsWith("http") } ?: "" },
+                            source = source,
+                            published = date,
+                            summary = clean(summary).take(280),
+                        )
+                    }
+                }
+            }
+            ev = p.next()
+        }
+        return out
+    }
+
+    /** Liest den gesamten Text eines Elements, auch wenn es HTML-Kindelemente enthält. */
+    private fun readText(p: XmlPullParser): String {
+        val sb = StringBuilder()
+        var depth = 1
+        while (depth > 0) {
+            when (p.next()) {
+                XmlPullParser.TEXT -> sb.append(p.text)
+                XmlPullParser.START_TAG -> depth++
+                XmlPullParser.END_TAG -> depth--
+                XmlPullParser.END_DOCUMENT -> return sb.toString()
+            }
+        }
+        return sb.toString()
+    }
+
+    private fun clean(html: String): String {
+        if (html.isBlank()) return ""
+        return Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY).toString()
+            .replace('\uFFFC', ' ')
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
+
+    // Wochentag wird vorher entfernt, weil manche Feeds einen falschen angeben.
+    private val rfc822 = listOf(
+        "d MMM yyyy HH:mm:ss Z",
+        "d MMM yyyy HH:mm:ss zzz",
+        "d MMM yyyy HH:mm Z",
+        "d MMM yyyy HH:mm zzz",
+    ).map { DateTimeFormatter.ofPattern(it, Locale.ENGLISH) }
+    private val weekday = Regex("^[A-Za-z]{2,9},\\s*")
+
+    fun parseDate(raw: String): Instant? {
+        val s = raw.trim()
+        if (s.isEmpty()) return null
+        runCatching { return OffsetDateTime.parse(s).toInstant() }
+        runCatching { return Instant.parse(s) }
+        val noWeekday = s.replace(weekday, "")
+        for (f in rfc822) runCatching { return ZonedDateTime.parse(noWeekday, f).toInstant() }
+        runCatching { return LocalDateTime.parse(s).atZone(ZoneId.systemDefault()).toInstant() }
+        return null
+    }
+}

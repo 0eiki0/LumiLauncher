@@ -1,0 +1,118 @@
+package com.minimal.launcher.home
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HomeLayoutTest {
+    private val grid = Grid(columns = 4, rows = 5, dockSize = 4)
+    private var n = 0
+    private val newId = { "f${n++}" }
+
+    @Test
+    fun moveToEmptyCellKeepsGaps() {
+        val l = HomeLayout(listOf(Placed(AppItem("a"), Loc.Page(0, 0, 0))))
+            .move(Loc.Page(0, 0, 0), Loc.Page(0, 3, 4), newId)
+        assertNull(l.at(Loc.Page(0, 0, 0)))
+        assertEquals(AppItem("a"), l.at(Loc.Page(0, 3, 4))?.item)
+    }
+
+    @Test
+    fun appOntoAppCreatesFolderAndOntoFolderAdds() {
+        var l = HomeLayout(
+            listOf(
+                Placed(AppItem("a"), Loc.Page(0, 0, 0)),
+                Placed(AppItem("b"), Loc.Page(0, 1, 0)),
+                Placed(AppItem("c"), Loc.Dock(0)),
+            ),
+        )
+        l = l.move(Loc.Page(0, 1, 0), Loc.Page(0, 0, 0), newId)
+        val f = l.at(Loc.Page(0, 0, 0))?.item as FolderItem
+        assertEquals(listOf("a", "b"), f.apps)
+        l = l.move(Loc.Dock(0), Loc.Page(0, 0, 0), newId)
+        assertEquals(listOf("a", "b", "c"), (l.at(Loc.Page(0, 0, 0))?.item as FolderItem).apps)
+        assertEquals(1, l.items.size)
+    }
+
+    @Test
+    fun folderOntoAppSwaps() {
+        val folder = FolderItem("f", "X", listOf("a", "b"))
+        val l = HomeLayout(listOf(Placed(folder, Loc.Page(0, 0, 0)), Placed(AppItem("c"), Loc.Dock(1))))
+            .move(Loc.Page(0, 0, 0), Loc.Dock(1), newId)
+        assertEquals(folder, l.at(Loc.Dock(1))?.item)
+        assertEquals(AppItem("c"), l.at(Loc.Page(0, 0, 0))?.item)
+    }
+
+    @Test
+    fun removingAppCollapsesFolderWithOneApp() {
+        val l = HomeLayout(listOf(Placed(FolderItem("f", "X", listOf("a", "b")), Loc.Page(0, 2, 2))))
+            .removeApp("a")
+        assertEquals(AppItem("b"), l.at(Loc.Page(0, 2, 2))?.item)
+    }
+
+    @Test
+    fun takeOutOfFolderUsesFirstFreeCell() {
+        val l = HomeLayout(
+            listOf(
+                Placed(AppItem("x"), Loc.Page(0, 0, 0)),
+                Placed(FolderItem("f", "X", listOf("a", "b", "c")), Loc.Page(0, 2, 0)),
+            ),
+        ).takeOutOfFolder("f", "b", grid)
+        assertEquals(AppItem("b"), l.at(Loc.Page(0, 1, 0))?.item)
+        assertEquals(listOf("a", "c"), l.findFolder("f")?.apps)
+    }
+
+    @Test
+    fun addAppOnFullPageCreatesNewPage() {
+        var l = HomeLayout()
+        repeat(grid.columns * grid.rows) { l = l.addApp("a$it", grid) }
+        assertEquals(1, l.pageCount)
+        l = l.addApp("extra", grid)
+        assertEquals(2, l.pageCount)
+        assertEquals(Loc.Page(1, 0, 0), l.items.last().loc)
+        assertEquals(l, l.addApp("extra", grid)) // keine Duplikate
+    }
+
+    @Test
+    fun shrinkingGridRelocatesItems() {
+        val l = HomeLayout(listOf(Placed(AppItem("a"), Loc.Page(0, 5, 0)), Placed(AppItem("d"), Loc.Dock(5))))
+            .normalized(grid)
+        assertTrue(l.items.all { (it.loc as? Loc.Page)?.let { p -> p.x < 4 && p.y < 5 } ?: false })
+    }
+
+    @Test
+    fun compactRemovesEmptyPagesButKeepsFirst() {
+        val l = HomeLayout(listOf(Placed(AppItem("a"), Loc.Page(3, 1, 1))), pageCount = 5).compactPages()
+        assertEquals(2, l.pageCount)
+        assertEquals(Loc.Page(1, 1, 1), l.items.single().loc)
+    }
+
+    @Test
+    fun headerRowsAreSkippedAndCleared() {
+        val g = grid.copy(headerRows = 2)
+        assertEquals(Loc.Page(0, 0, 2), HomeLayout().firstFree(g))
+        val l = HomeLayout(listOf(Placed(AppItem("a"), Loc.Page(0, 1, 0)))).normalized(g)
+        assertEquals(Loc.Page(0, 0, 2), l.items.single().loc)
+    }
+
+    @Test
+    fun dropNewFromDrawer() {
+        var l = HomeLayout(listOf(Placed(AppItem("a"), Loc.Page(0, 0, 0)), Placed(FolderItem("f", "X", listOf("b", "c")), Loc.Dock(0))))
+        l = l.dropNew(AppItem("n"), Loc.Page(0, 3, 3), newId)
+        assertEquals(AppItem("n"), l.at(Loc.Page(0, 3, 3))?.item)
+        l = l.dropNew(AppItem("m"), Loc.Page(0, 0, 0), newId)
+        assertEquals(listOf("a", "m"), (l.at(Loc.Page(0, 0, 0))?.item as FolderItem).apps)
+        l = l.dropNew(AppItem("z"), Loc.Dock(0), newId)
+        assertEquals(listOf("b", "c", "z"), l.findFolder("f")?.apps)
+        assertEquals(l, l.dropNew(AppItem("z"), Loc.Dock(0), newId)) // schon drin
+    }
+
+    @Test
+    fun dissolveFolder() {
+        val l = HomeLayout(listOf(Placed(FolderItem("f", "X", listOf("a", "b")), Loc.Page(0, 3, 3))))
+            .dissolveFolder("f", grid)
+        assertEquals(AppItem("a"), l.at(Loc.Page(0, 3, 3))?.item)
+        assertEquals(AppItem("b"), l.at(Loc.Page(0, 0, 0))?.item)
+    }
+}

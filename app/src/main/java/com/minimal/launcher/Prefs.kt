@@ -1,0 +1,167 @@
+package com.minimal.launcher
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.runtime.mutableStateOf
+import androidx.core.content.edit
+import com.minimal.launcher.home.HomeStore
+import com.minimal.launcher.news.Feed
+import com.minimal.launcher.news.NewsRepository
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KProperty
+
+data class HomeWidget(val id: Int, val heightDp: Int)
+
+/**
+ * Alle Einstellungen. Jede Eigenschaft ist Compose-State, d. h. Änderungen
+ * (auch aus der Einstellungs-Activity) aktualisieren den Homescreen sofort.
+ */
+object Prefs {
+    private lateinit var sp: SharedPreferences
+    private const val SEP = "\u001F"
+
+    fun init(context: Context) {
+        sp = context.getSharedPreferences("launcher", Context.MODE_PRIVATE)
+    }
+
+    // Homescreen
+    var columns by intPref("columns", 4)
+    var rows by intPref("rows", 5)
+    var dockSize by intPref("dock_size", 4)
+    var headerRows by intPref("header_rows", 2)
+    var homeLayoutJson by stringPref("home_layout", "")
+    var iconSizeDp by intPref("icon_size", 56)
+    var showLabels by boolPref("labels", true)
+    var monochromeIcons by boolPref("mono", false)
+    var showClock by boolPref("clock", true)
+    var homeInitialized by boolPref("home_init", false)
+    /** Nur noch für die Übernahme aus Version 1. */
+    var homeApps by listPref("home_apps")
+    var hiddenApps by listPref("hidden_apps")
+
+    // Updates
+    var autoUpdate by boolPref("auto_update", true)
+    var lastUpdateCheck by longPref("last_update_check", 0L)
+
+    // Wetter
+    var weatherEnabled by boolPref("weather", true)
+    var weatherUseLocation by boolPref("weather_loc", false)
+    var weatherCity by stringPref("weather_city", "")
+    var weatherLat by floatPref("weather_lat", Float.NaN)
+    var weatherLon by floatPref("weather_lon", Float.NaN)
+    var fahrenheit by boolPref("fahrenheit", false)
+    var showForecast by boolPref("forecast", true)
+    var weatherCache by stringPref("weather_cache", "")
+
+    // News
+    var newsEnabled by boolPref("news", true)
+    var newsSummaries by boolPref("news_summary", true)
+    private var feedsJson by stringPref("feeds", "")
+
+    // Widgets
+    private var widgetsJson by stringPref("widgets", "[]")
+
+    // Eigene App-Namen (App-Schlüssel -> Name)
+    private var labelsJson by stringPref("custom_labels", "{}")
+
+    var customLabels: Map<String, String>
+        get() = runCatching {
+            val o = JSONObject(labelsJson)
+            o.keys().asSequence().associateWith { o.getString(it) }
+        }.getOrDefault(emptyMap())
+        set(value) {
+            labelsJson = JSONObject().apply { value.forEach { (k, v) -> put(k, v) } }.toString()
+        }
+
+    var feeds: List<Feed>
+        get() {
+            val json = feedsJson
+            if (json.isEmpty()) return NewsRepository.DefaultFeeds
+            return runCatching {
+                val arr = JSONArray(json)
+                (0 until arr.length()).map {
+                    val o = arr.getJSONObject(it)
+                    Feed(o.getString("name"), o.getString("url"), o.optBoolean("enabled", true))
+                }
+            }.getOrDefault(NewsRepository.DefaultFeeds)
+        }
+        set(value) {
+            feedsJson = JSONArray().apply {
+                value.forEach { put(JSONObject().put("name", it.name).put("url", it.url).put("enabled", it.enabled)) }
+            }.toString()
+        }
+
+    var widgets: List<HomeWidget>
+        get() = runCatching {
+            val arr = JSONArray(widgetsJson)
+            (0 until arr.length()).map {
+                val o = arr.getJSONObject(it)
+                HomeWidget(o.getInt("id"), o.getInt("h"))
+            }
+        }.getOrDefault(emptyList())
+        set(value) {
+            widgetsJson = JSONArray().apply {
+                value.forEach { put(JSONObject().put("id", it.id).put("h", it.heightDp)) }
+            }.toString()
+        }
+
+    fun hide(key: String) {
+        if (key !in hiddenApps) hiddenApps = hiddenApps + key
+        HomeStore.removeApp(key)
+    }
+    fun unhide(key: String) { hiddenApps = hiddenApps - key }
+
+    // Hilfsfunktionen Widgets
+    fun addWidget(id: Int, heightDp: Int) { widgets = widgets + HomeWidget(id, heightDp) }
+    fun removeWidget(id: Int) { widgets = widgets.filterNot { it.id == id } }
+    fun moveWidget(id: Int, delta: Int) {
+        val list = widgets.toMutableList()
+        val i = list.indexOfFirst { it.id == id }
+        val j = i + delta
+        if (i < 0 || j !in list.indices) return
+        list.add(j, list.removeAt(i))
+        widgets = list
+    }
+    fun resizeWidget(id: Int, deltaDp: Int) {
+        widgets = widgets.map { if (it.id == id) it.copy(heightDp = (it.heightDp + deltaDp).coerceIn(48, 600)) else it }
+    }
+
+    // --- Delegates -------------------------------------------------------
+
+    private class PrefDelegate<T>(
+        private val key: String,
+        private val default: T,
+        private val read: SharedPreferences.(String, T) -> T,
+        private val write: SharedPreferences.Editor.(String, T) -> Unit,
+    ) : ReadWriteProperty<Any?, T> {
+        private val state by lazy { mutableStateOf(sp.read(key, default)) }
+        override fun getValue(thisRef: Any?, property: KProperty<*>): T = state.value
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
+            state.value = value
+            sp.edit { write(key, value) }
+        }
+    }
+
+    private fun intPref(key: String, d: Int) =
+        PrefDelegate(key, d, { k, def -> getInt(k, def) }, { k, v -> putInt(k, v) })
+
+    private fun boolPref(key: String, d: Boolean) =
+        PrefDelegate(key, d, { k, def -> getBoolean(k, def) }, { k, v -> putBoolean(k, v) })
+
+    private fun floatPref(key: String, d: Float) =
+        PrefDelegate(key, d, { k, def -> getFloat(k, def) }, { k, v -> putFloat(k, v) })
+
+    private fun longPref(key: String, d: Long) =
+        PrefDelegate(key, d, { k, def -> getLong(k, def) }, { k, v -> putLong(k, v) })
+
+    private fun stringPref(key: String, d: String) =
+        PrefDelegate(key, d, { k, def -> getString(k, def) ?: def }, { k, v -> putString(k, v) })
+
+    private fun listPref(key: String) = PrefDelegate<List<String>>(
+        key, emptyList(),
+        { k, def -> getString(k, null)?.split(SEP)?.filter { it.isNotEmpty() } ?: def },
+        { k, v -> putString(k, v.joinToString(SEP)) },
+    )
+}

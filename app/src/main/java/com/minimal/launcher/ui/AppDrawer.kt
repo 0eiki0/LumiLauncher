@@ -1,0 +1,128 @@
+package com.minimal.launcher.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import com.minimal.launcher.Prefs
+import com.minimal.launcher.apps.AppEntry
+import com.minimal.launcher.apps.AppRepository
+import com.minimal.launcher.home.HomeStore
+
+@Composable
+fun AppDrawer(apps: List<AppEntry>, drag: DragController, onClose: () -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val close by rememberUpdatedState(onClose)
+    val threshold = with(LocalDensity.current) { 80.dp.toPx() }
+    val connection = remember { SwipeConnection(threshold, onUp = {}, onDown = { close() }) }
+    val hidden = Prefs.hiddenApps
+    val q = query.trim()
+    val visible = apps.filter {
+        it.key !in hidden && (q.isEmpty() || it.label.contains(q, ignoreCase = true) || it.originalLabel.contains(q, ignoreCase = true))
+    }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(drag.state.active) {
+        if (drag.state.active) { keyboard?.hide(); focusManager.clearFocus() }
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Color(0xE6000000))
+            // Berührungen nicht an den Homescreen darunter durchreichen
+            .consumeTouches()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(horizontal = 16.dp),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp)
+                .pointerInput(Unit) { detectVerticalDragGestures { _, dy -> if (dy > 12) close() } },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(36.dp, 4.dp).background(Color.White.copy(alpha = 0.4f), CircleShape))
+        }
+
+        TextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = { Text("Apps durchsuchen") },
+            singleLine = true,
+            shape = RoundedCornerShape(28.dp),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = Color.White.copy(alpha = 0.10f),
+                unfocusedContainerColor = Color.White.copy(alpha = 0.08f),
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                focusedPlaceholderColor = Color.White.copy(alpha = 0.5f),
+                unfocusedPlaceholderColor = Color.White.copy(alpha = 0.5f),
+            ),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = {
+                visible.firstOrNull()?.let { AppRepository.launch(it); close() }
+            }),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(Prefs.columns),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
+            modifier = Modifier.weight(1f).nestedScroll(connection),
+        ) {
+            items(visible, key = { it.key }) { app ->
+                Box(contentAlignment = Alignment.Center) {
+                    AppIcon(app, (Prefs.iconSizeDp - 4).dp, showLabel = true, drag = drag) { dismiss ->
+                        if (HomeStore.contains(app.key)) {
+                            MenuItem("Vom Homescreen entfernen") { dismiss(); HomeStore.removeApp(app.key) }
+                        } else {
+                            MenuItem("Zum Homescreen hinzufügen") { dismiss(); HomeStore.addApp(app.key) }
+                        }
+                        MenuItem("App-Info") { dismiss(); AppRepository.openAppInfo(app) }
+                        MenuItem("Ausblenden") { dismiss(); Prefs.hide(app.key) }
+                        MenuItem("Deinstallieren") { dismiss(); AppRepository.uninstall(app) }
+                    }
+                }
+            }
+        }
+    }
+}

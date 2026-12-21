@@ -1,0 +1,289 @@
+package com.minimal.launcher.ui
+
+import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.minimal.launcher.Prefs
+import com.minimal.launcher.apps.AppEntry
+import com.minimal.launcher.apps.AppRepository
+import com.minimal.launcher.home.AppItem
+import com.minimal.launcher.home.FolderItem
+import com.minimal.launcher.home.HomeStore
+import com.minimal.launcher.settings.SettingsActivity
+import com.minimal.launcher.widgets.WidgetController
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+@Composable
+fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val apps by AppRepository.apps.collectAsState()
+    val appsByKey = remember(apps) { apps.associateBy { it.key } }
+    val layout = HomeStore.layout
+    val newsEnabled = Prefs.newsEnabled
+    val offset = if (newsEnabled) 1 else 0
+
+    var drawerOpen by remember { mutableStateOf(false) }
+    var editMode by remember { mutableStateOf(false) }
+    var homeMenu by remember { mutableStateOf(false) }
+    var widgetPicker by remember { mutableStateOf(false) }
+    var openFolder by remember { mutableStateOf<String?>(null) }
+    var dockAreaPx by remember { mutableIntStateOf(0) }
+    var rootWidthPx by remember { mutableIntStateOf(0) }
+
+    val dragState = remember { DragState() }
+    val geometry = remember { HomeGeometry() }
+
+    // Wer eine App startet und zurückkommt, landet wieder auf dem Homescreen.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        drawerOpen = false
+        openFolder = null
+    }
+
+    key(newsEnabled) {
+        val pagerState = rememberPagerState(initialPage = offset) { offset + HomeStore.layout.pageCount }
+        val scope = rememberCoroutineScope()
+        val drag = remember(pagerState) { DragController(dragState, geometry) { pagerState.currentPage - offset } }
+        drag.onExternalDragFinished = { drawerOpen = false }
+
+        LaunchedEffect(Unit) {
+            homePressed.collect {
+                drawerOpen = false
+                editMode = false
+                homeMenu = false
+                widgetPicker = false
+                openFolder = null
+                pagerState.animateScrollToPage(offset)
+            }
+        }
+
+        BackHandler {
+            when {
+                openFolder != null -> openFolder = null
+                drawerOpen -> drawerOpen = false
+                editMode -> editMode = false
+                pagerState.currentPage != offset -> scope.launch { pagerState.animateScrollToPage(offset) }
+            }
+        }
+
+        // Beim Ziehen an den Bildschirmrand die Seite wechseln (rechts entsteht bei Bedarf eine neue Seite).
+        val edgePx = with(density) { 28.dp.toPx() }
+        val edge by remember {
+            derivedStateOf {
+                when {
+                    !dragState.active -> 0
+                    dragState.position.x < edgePx -> -1
+                    dragState.position.x > rootWidthPx - edgePx -> 1
+                    else -> 0
+                }
+            }
+        }
+        LaunchedEffect(edge) {
+            while (edge != 0) {
+                delay(600)
+                val cur = pagerState.currentPage - offset
+                val next = cur + edge
+                if (next < 0) break
+                if (next >= HomeStore.layout.pageCount) {
+                    if (HomeStore.layout.pageItems(cur).isEmpty()) break
+                    HomeStore.addEmptyPage()
+                }
+                pagerState.animateScrollToPage(next + offset)
+                drag.move(dragState.position)
+            }
+        }
+
+        val homeVisible by remember {
+            derivedStateOf { !newsEnabled || pagerState.currentPage + pagerState.currentPageOffsetFraction > 0.02f }
+        }
+        val dockPadding = with(density) { dockAreaPx.toDp() }
+
+        Box(Modifier.fillMaxSize().onSizeChanged { rootWidthPx = it.width }) {
+            HorizontalPager(
+                state = pagerState,
+                beyondViewportPageCount = 8,
+                userScrollEnabled = !dragState.active,
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                if (newsEnabled && page == 0) {
+                    NewsScreen(isVisible = pagerState.currentPage == 0)
+                } else {
+                    HomePage(
+                        pageIndex = page - offset,
+                        layout = layout,
+                        apps = appsByKey,
+                        drag = drag,
+                        geometry = geometry,
+                        widgets = widgets,
+                        editMode = editMode,
+                        bottomPadding = dockPadding,
+                        onEditDone = { editMode = false },
+                        onOpenDrawer = { drawerOpen = true },
+                        onLongPressEmpty = { homeMenu = true },
+                        onOpenFolder = { openFolder = it },
+                    )
+                }
+            }
+
+            if (homeVisible) {
+                Column(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .onSizeChanged { dockAreaPx = it.height }
+                        .graphicsLayer {
+                            alpha = if (!newsEnabled) 1f
+                            else (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
+                        }
+                        .homeGestures(
+                            onUp = { drawerOpen = true },
+                            onDown = { expandNotifications(context) },
+                            onLongPress = { homeMenu = true },
+                        )
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 10.dp),
+                ) {
+                    PageIndicator(count = layout.pageCount, current = pagerState.currentPage - offset)
+                    Dock(layout.dockItems, appsByKey, drag, geometry, onOpenFolder = { openFolder = it })
+                }
+            }
+
+            // Beim Ziehen aus dem Drawer bleibt er unsichtbar im Hintergrund, damit die Geste weiterläuft.
+            AnimatedVisibility(
+                visible = drawerOpen,
+                enter = slideInVertically { it / 3 } + fadeIn(),
+                exit = slideOutVertically { it / 3 } + fadeOut(),
+                modifier = Modifier.graphicsLayer { alpha = if (dragState.external) 0f else 1f },
+            ) {
+                AppDrawer(apps = apps, drag = drag, onClose = { drawerOpen = false })
+            }
+
+            val folder = openFolder?.let { layout.findFolder(it) }
+            if (folder != null) {
+                FolderOverlay(folder, appsByKey, onClose = { openFolder = null })
+            }
+
+            if (!drawerOpen && openFolder == null && !dragState.active) UpdateChip()
+            if (dragState.active) RemoveZone(dragState, geometry)
+            DragOverlay(dragState, appsByKey)
+        }
+    }
+
+    if (homeMenu) {
+        HomeMenuSheet(
+            onDismiss = { homeMenu = false },
+            onAddWidget = { homeMenu = false; widgetPicker = true },
+            onEditWidgets = { homeMenu = false; editMode = true },
+            onWallpaper = {
+                homeMenu = false
+                runCatching {
+                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Hintergrundbild"))
+                }
+            },
+            onSettings = {
+                homeMenu = false
+                context.startActivity(Intent(context, SettingsActivity::class.java))
+            },
+        )
+    }
+
+    Dialogs.rename?.let { app -> RenameDialog(app, onDismiss = { Dialogs.rename = null }) }
+
+    if (widgetPicker) {
+        WidgetPickerSheet(
+            controller = widgets,
+            onDismiss = { widgetPicker = false },
+            onPick = { info -> widgetPicker = false; widgets.add(info) },
+        )
+    }
+}
+
+@Composable
+private fun RemoveZone(state: DragState, geometry: HomeGeometry) {
+    DisposableEffect(Unit) { onDispose { geometry.removeZone = null } }
+    val color = if (state.overRemove) Color(0xCCB3261E) else Color.Black.copy(alpha = 0.35f)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(color, Color.Transparent)))
+            .onGloballyPositioned { geometry.removeZone = it.boundsInRoot() }
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .padding(top = 4.dp, bottom = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(if (state.external) "✕  Abbrechen" else "✕  Entfernen", style = OnWallpaper.copy(fontSize = 15.sp))
+    }
+}
+
+@Composable
+private fun DragOverlay(state: DragState, apps: Map<String, AppEntry>) {
+    val item = state.item ?: return
+    val density = LocalDensity.current
+    val size = with(density) { state.iconPx.toDp() }
+    Box(
+        Modifier
+            .offset {
+                IntOffset(
+                    (state.position.x - state.iconPx / 2).roundToInt(),
+                    (state.position.y - state.iconPx * 0.8f).roundToInt(),
+                )
+            }
+            .size(size)
+            .graphicsLayer { scaleX = 1.12f; scaleY = 1.12f; alpha = 0.95f },
+    ) {
+        when (item) {
+            is AppItem -> apps[item.key]?.let { Image(it.icon, null, Modifier.fillMaxSize()) }
+            is FolderItem -> FolderIcon(item, apps, size)
+        }
+    }
+}

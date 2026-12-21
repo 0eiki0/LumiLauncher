@@ -1,0 +1,114 @@
+# LumiLauncher
+
+Ein minimalistischer Android-Launcher für das Pixel 10 (Android 13 oder neuer), geschrieben in Kotlin und Jetpack Compose.
+
+## Funktionen
+
+- **Homescreen ohne Google-Suchleiste:** große, schlanke Uhr mit Datum, darunter das Wetter, deine Widgets und das App-Raster.
+- **Echtes Zellenraster mit mehreren Seiten:** Apps bleiben genau dort, wo du sie ablegst, und Lücken bleiben frei. Spalten (3–7), Zeilen (3–9), Icongröße, App-Namen und einfarbige Icons sind einstellbar.
+- **Dock:** 0 bis 6 Plätze, auf allen Seiten gleich.
+- **Ordner:** App auf App ziehen ergibt einen Ordner. Ordner lassen sich umbenennen (im geöffneten Ordner auf den Namen tippen), sortieren und auflösen.
+- **Drag & Drop:** lange drücken und ziehen. An den Bildschirmrand ziehen wechselt die Seite. Am rechten Rand der letzten Seite entsteht eine neue Seite, und leere Seiten verschwinden automatisch. Nach oben auf „Entfernen“ ziehen nimmt eine App vom Homescreen.
+- **Import aus Lawnchair:** übernimmt Seiten, Positionen, Lücken, Ordner, Dock und Rastergröße aus einer `.lawnchairbackup`-Datei.
+- **Wetter-Widget:** aktuelle Temperatur, Zustand, gefühlte Temperatur und eine 5-Tage-Vorhersage. Die Daten kommen von Open-Meteo (kostenlos, ohne Konto). Als Ort dient entweder ein fest gewählter Ort oder der ungefähre Standort.
+- **Echte Android-Widgets:** jedes installierte Widget lässt sich hinzufügen, z. B. Kalender, Google-Wetter oder Musik. Im Bearbeiten-Modus kannst du Widgets verschieben, in der Höhe ändern und entfernen.
+- **News-Seite ganz links:** Schlagzeilen aus RSS-/Atom-Feeds, nach Zeit sortiert, mit Filter nach Quelle. Zum Aktualisieren nach unten ziehen. Voreingestellt sind Tagesschau, SPIEGEL und heise. Weitere Vorschläge sind ZEIT, FAZ, SZ, golem, t3n und BBC, und eigene Feed-URLs sind möglich.
+- **App-Drawer:** nach oben wischen zeigt alle Apps, mit lokaler Suche (keine Google-Suche). Enter startet den ersten Treffer. Apps lassen sich direkt aus dem Drawer auf den Homescreen ziehen.
+- **Apps umbenennen:** lange auf eine App drücken → „Umbenennen“. Der eigene Name gilt überall (Homescreen, Ordner, Drawer, Suche); „Zurücksetzen“ stellt den Originalnamen wieder her. Eigene Namen aus Lawnchair werden beim Import übernommen.
+
+## Bedienung
+
+| Geste | Aktion |
+|---|---|
+| Nach oben wischen | Alle Apps |
+| Nach unten wischen | Benachrichtigungen |
+| Nach rechts wischen | News-Seite |
+| Lange auf freie Fläche drücken | Widget hinzufügen / Widgets bearbeiten / Hintergrund / Einstellungen |
+| Lange auf App/Ordner drücken | Menü (Shortcuts, umbenennen, entfernen, App-Info, Ordner auflösen) |
+| Lange drücken und ziehen | Verschieben; auf eine App = Ordner; an den Rand = Seite wechseln |
+| Lange auf App drücken (Drawer) | Shortcuts, zum Homescreen, umbenennen, ausblenden, deinstallieren |
+| Im Drawer lange drücken und ziehen | Drawer schließt sich, App an beliebige Stelle, in einen Ordner oder ins Dock legen |
+| Auf die Uhr tippen | Wecker |
+| Auf das Datum tippen | Kalender |
+| Auf das Wetter tippen | Wetter aktualisieren |
+
+## Installation
+
+1. `LumiLauncher.apk` aufs Handy kopieren und öffnen. Dafür musst du „Unbekannte Apps installieren“ für die Dateien-App oder den Browser erlauben.
+   Alternativ per USB-Debugging:
+   ```bash
+   adb install LumiLauncher.apk
+   ```
+2. Die App **„Lumi-Einstellungen“** öffnen, auf **„Als Standard festlegen“** tippen und *LumiLauncher* wählen.
+3. In den Einstellungen unter *Wetter* einen Ort suchen oder „Aktuellen Standort verwenden“ einschalten.
+4. Optional: Unter *Von anderem Launcher übernehmen* die Lawnchair-Sicherung auswählen.
+
+Zurück zum Pixel Launcher geht es jederzeit unter *Einstellungen → Apps → Standard-Apps → Start-App*.
+
+## Automatische Updates
+
+LumiLauncher prüft alle 6 Stunden die [GitHub-Releases](https://github.com/0eiki0/LumiLauncher/releases) und installiert eine neuere Version, sobald du auf dem Homescreen bist. Ein- und ausschalten lässt sich das unter *Lumi-Einstellungen → Updates*. Dort kannst du auch von Hand nach Updates suchen.
+
+- Einmalig braucht LumiLauncher die Berechtigung **„Unbekannte Apps installieren“**.
+- Das **erste** Update musst du einmal bestätigen. Danach ist LumiLauncher selbst als installierende App eingetragen, und Android installiert weitere Updates ohne Nachfrage.
+- Die heruntergeladene APK wird vor der Installation geprüft: richtiges Paket, höhere Version, gleicher Signaturschlüssel.
+
+### Neue Version veröffentlichen
+
+1. Auf GitHub unter *Releases → Draft a new release* einen Tag wie `v1.2.0` anlegen und das Release veröffentlichen.
+2. Der Workflow `.github/workflows/release.yml` führt die Tests aus, baut die signierte APK (Version aus dem Tag) und hängt sie als `LumiLauncher-v1.2.0.apk` an das Release.
+3. Die Apps auf den Handys finden das Update beim nächsten Prüfen.
+
+Vor dem ersten Release müssen unter *Settings → Secrets and variables → Actions* diese Secrets angelegt sein:
+
+| Secret | Inhalt |
+|---|---|
+| `LUMI_KEYSTORE_BASE64` | Der Signaturschlüssel als Base64-Text |
+| `LUMI_KEYSTORE_PASSWORD` | Das Passwort des Schlüssels |
+| `LUMI_KEY_ALIAS` | optional, Standard `androiddebugkey` |
+| `LUMI_KEY_PASSWORD` | optional, Standard wie `LUMI_KEYSTORE_PASSWORD` |
+
+Den Schlüssel gut aufbewahren: Mit einem anderen Schlüssel signierte Versionen lassen sich nicht als Update installieren.
+
+## Selbst bauen
+
+Voraussetzungen: Android Studio oder JDK 17+ und Android SDK 37.2.
+
+```bash
+./gradlew assembleRelease
+```
+
+Die APK liegt danach in `app/build/outputs/apk/release/`. Sie ist mit dem Debug-Schlüssel signiert, damit sie sich direkt installieren lässt.
+
+## Projektstruktur
+
+```
+app/src/main/java/com/minimal/launcher/
+  MainActivity.kt          Homescreen-Activity (HOME-Intent), Widget-Host
+  Prefs.kt                 alle Einstellungen
+  apps/AppRepository.kt    installierte Apps, Icons, Shortcuts
+  home/                    Raster-Modell (Seiten, Dock, Ordner), Speicherung, Lawnchair-Import
+  weather/                 Open-Meteo-Wetter, Ortssuche, Standort
+  news/                    RSS-/Atom-Parser und Feed-Verwaltung
+  widgets/                 Android-Widget-Host (AppWidgetHost)
+  ui/                      Homescreen, Drawer, News, Wetter, Widgets
+  settings/                Einstellungs-Activity
+```
+
+## Tests
+
+```bash
+./gradlew testDebugUnitTest
+```
+
+Den Import und die Screenshots kannst du mit einer eigenen Sicherung prüfen (die Datei wird nicht ins Projekt kopiert):
+
+```bash
+./gradlew testDebugUnitTest -Plawnchair.backup=/pfad/zur/Sicherung.lawnchairbackup -Pshots.dir=/tmp/shots
+```
+
+## Grenzen
+
+- Die Übersicht der zuletzt genutzten Apps („Recents“) bleibt beim Pixel fest im System und lässt sich von keinem anderen Launcher ersetzen.
+- App-Shortcuts beim langen Drücken erscheinen erst, wenn LumiLauncher der Standard-Launcher ist.
+- Widgets aus Lawnchair werden nicht übernommen, weil sie an Lawnchair gebunden sind. Füge sie neu hinzu: Sie erscheinen auf Seite 1 im Bereich von Uhr und Wetter.

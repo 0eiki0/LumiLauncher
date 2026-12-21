@@ -1,0 +1,321 @@
+package com.minimal.launcher.update
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.minimal.launcher.BuildConfig
+import com.minimal.launcher.Prefs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** Ein Release auf GitHub mit APK. */
+data class Release(val tag: String, val version: String, val apkUrl: String, val size: Long, val notes: String)
+
+sealed interface UpdateState {
+    data object Idle : UpdateState
+    data object Checking : UpdateState
+    data object UpToDate : UpdateState
+    data class Available(val release: Release) : UpdateState
+    data class Downloading(val release: Release, val progress: Float) : UpdateState
+    data class Ready(val release: Release, val file: File) : UpdateState
+    data class Installing(val release: Release) : UpdateState
+    /** Android wartet auf eine Bestätigung (erstes Update oder fehlende Berechtigung). */
+    data class NeedsConfirmation(val release: Release, val intent: Intent, val permissionFor: File? = null) : UpdateState
+    data class Failed(val message: String) : UpdateState
+}
+
+/**
+ * Prüft GitHub-Releases von [BuildConfig.UPDATE_REPO], lädt eine neuere APK herunter
+ * und installiert sie über den PackageInstaller.
+ *
+ * Ab dem zweiten Update installiert Android ohne Nachfrage, weil LumiLauncher dann selbst
+ * als installierende App eingetragen ist (UPDATE_PACKAGES_WITHOUT_USER_ACTION).
+ */
+object Updater {
+    private const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
+    private const val ACTION_STATUS = "com.minimal.launcher.UPDATE_STATUS"
+
+    var state by mutableStateOf<UpdateState>(UpdateState.Idle)
+        private set
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var job: Job? = null
+    private lateinit var app: Context
+
+    val currentVersion: String get() = BuildConfig.VERSION_NAME
+
+    fun init(context: Context) {
+        app = context.applicationContext
+        // Reste alter Downloads entfernen
+        updateDir().listFiles()?.forEach { it.delete() }
+    }
+
+    /** Wird aufgerufen, wenn der Homescreen sichtbar wird. */
+    fun onHomeVisible() {
+        when (val s = state) {
+            is UpdateState.Ready -> if (Prefs.autoUpdate) install(s)
+            // Berechtigung wurde in den Einstellungen erteilt -> weitermachen
+            is UpdateState.NeedsConfirmation -> if (s.permissionFor != null && canInstall()) {
+                install(UpdateState.Ready(s.release, s.permissionFor))
+            }
+            is UpdateState.Idle, is UpdateState.UpToDate, is UpdateState.Failed ->
+                if (Prefs.autoUpdate && System.currentTimeMillis() - Prefs.lastUpdateCheck > CHECK_INTERVAL_MS) {
+                    check(auto = true)
+                }
+            else -> Unit
+        }
+    }
+
+    fun canInstall(): Boolean = app.packageManager.canRequestPackageInstalls()
+
+    fun permissionIntent(): Intent =
+        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    /** Sucht nach einem neuen Release. Bei [auto] wird es direkt geladen. */
+    fun check(auto: Boolean = false) {
+        if (job?.isActive == true) return
+        job = scope.launch {
+            state = UpdateState.Checking
+            state = try {
+                val release = fetchLatest()
+                Prefs.lastUpdateCheck = System.currentTimeMillis()
+                if (release != null && isNewer(release.version, currentVersion)) {
+                    UpdateState.Available(release)
+                } else {
+                    UpdateState.UpToDate
+                }
+            } catch (e: Exception) {
+                UpdateState.Failed("Prüfen fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}")
+            }
+            val s = state
+            if (auto && s is UpdateState.Available) downloadNow(s.release)
+        }
+    }
+
+    /** Lädt das Release herunter und installiert es danach. */
+    fun download(release: Release) {
+        if (job?.isActive == true) return
+        job = scope.launch {
+            downloadNow(release)
+            (state as? UpdateState.Ready)?.let { withContext(Dispatchers.Main) { install(it) } }
+        }
+    }
+
+    private suspend fun downloadNow(release: Release) {
+        state = UpdateState.Downloading(release, 0f)
+        state = try {
+            val dir = updateDir().apply { mkdirs() }
+            dir.listFiles()?.forEach { it.delete() }
+            val file = File(dir, "LumiLauncher-${release.version}.apk")
+            downloadTo(release.apkUrl, file) { p -> state = UpdateState.Downloading(release, p) }
+            verify(file)
+            UpdateState.Ready(release, file)
+        } catch (e: Exception) {
+            UpdateState.Failed("Download fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    fun install(ready: UpdateState.Ready) {
+        if (!canInstall()) {
+            state = UpdateState.NeedsConfirmation(ready.release, permissionIntent(), permissionFor = ready.file)
+            return
+        }
+        state = UpdateState.Installing(ready.release)
+        scope.launch {
+            try {
+                val installer = app.packageManager.packageInstaller
+                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                    setAppPackageName(app.packageName)
+                    setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                    setPackageSource(PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE)
+                    if (Build.VERSION.SDK_INT >= 34) setRequestUpdateOwnership(true)
+                    setSize(ready.file.length())
+                }
+                val id = installer.createSession(params)
+                installer.openSession(id).use { session ->
+                    session.openWrite("base.apk", 0, ready.file.length()).use { out ->
+                        ready.file.inputStream().use { it.copyTo(out) }
+                        session.fsync(out)
+                    }
+                    pendingRelease = ready.release
+                    val intent = Intent(app, UpdateReceiver::class.java).setAction(ACTION_STATUS)
+                        .putExtra(EXTRA_VERSION, ready.release.version)
+                    val pending = PendingIntent.getBroadcast(
+                        app, id, intent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+                    )
+                    session.commit(pending.intentSender)
+                }
+            } catch (e: Exception) {
+                state = UpdateState.Failed("Installation fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    private var pendingRelease: Release? = null
+
+    /** Rückmeldung des PackageInstallers, siehe [UpdateReceiver]. */
+    internal fun onStatus(context: Context, intent: Intent) {
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        val release = pendingRelease
+        when (status) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                @Suppress("DEPRECATION")
+                val confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java) ?: return
+                confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (release != null) state = UpdateState.NeedsConfirmation(release, confirm)
+                // Der Launcher ist im Vordergrund, daher darf er den Dialog direkt öffnen.
+                runCatching { context.startActivity(confirm) }
+            }
+            PackageInstaller.STATUS_SUCCESS -> {
+                // Normalerweise wird der Prozess vorher beendet und neu gestartet.
+                state = UpdateState.UpToDate
+            }
+            else -> {
+                val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                state = if (status == PackageInstaller.STATUS_FAILURE_ABORTED) {
+                    release?.let { UpdateState.Available(it) } ?: UpdateState.Idle
+                } else {
+                    UpdateState.Failed("Installation fehlgeschlagen: ${msg ?: "Fehler $status"}")
+                }
+            }
+        }
+    }
+
+    // ---------- GitHub ----------
+
+    private fun fetchLatest(): Release? {
+        val json = JSONObject(String(httpGet("https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases/latest")))
+        return parseRelease(json)
+    }
+
+    internal fun parseRelease(json: JSONObject): Release? {
+        if (json.optBoolean("draft") || json.optBoolean("prerelease")) return null
+        val tag = json.optString("tag_name").ifEmpty { return null }
+        val assets = json.optJSONArray("assets") ?: return null
+        for (i in 0 until assets.length()) {
+            val a = assets.getJSONObject(i)
+            if (a.optString("name").endsWith(".apk", ignoreCase = true)) {
+                return Release(
+                    tag = tag,
+                    version = tag.removePrefix("v").removePrefix("V"),
+                    apkUrl = a.getString("browser_download_url"),
+                    size = a.optLong("size"),
+                    notes = json.optString("body").trim(),
+                )
+            }
+        }
+        return null
+    }
+
+    /** Vergleicht Versionen wie "1.2.10" und "1.2.9". Zusätze wie "-beta" werden ignoriert. */
+    internal fun isNewer(candidate: String, current: String): Boolean {
+        fun parts(v: String) = v.removePrefix("v").substringBefore('-').substringBefore('+')
+            .split('.').map { it.toIntOrNull() ?: 0 }
+        val a = parts(candidate)
+        val b = parts(current)
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        return false
+    }
+
+    // ---------- Prüfung der APK ----------
+
+    private fun verify(file: File) {
+        val pm = app.packageManager
+        val flags = PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
+        val archive: PackageInfo = pm.getPackageArchiveInfo(file.path, flags)
+            ?: throw IOException("Die Datei ist keine gültige APK")
+        if (archive.packageName != app.packageName) throw IOException("Falsche App in der APK (${archive.packageName})")
+        val own = pm.getPackageInfo(app.packageName, flags)
+        if (archive.longVersionCode <= own.longVersionCode) throw IOException("Die APK ist nicht neuer als die installierte Version")
+        val ownCerts = own.signingInfo?.apkContentsSigners?.map { it.toByteArray().contentHashCode() }?.toSet()
+        val newCerts = archive.signingInfo?.apkContentsSigners?.map { it.toByteArray().contentHashCode() }?.toSet()
+        if (ownCerts.isNullOrEmpty() || ownCerts != newCerts) {
+            throw IOException("Die APK ist mit einem anderen Schlüssel signiert")
+        }
+    }
+
+    // ---------- HTTP ----------
+
+    private fun updateDir() = File(app.cacheDir, "update")
+
+    private fun open(url: String): HttpURLConnection {
+        var current = URL(url)
+        repeat(6) {
+            val conn = (current.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "LumiLauncher/${BuildConfig.VERSION_NAME}")
+                setRequestProperty("Accept", "application/vnd.github+json, application/octet-stream, */*")
+            }
+            val code = conn.responseCode
+            if (code in 300..399) {
+                val location = conn.getHeaderField("Location") ?: throw IOException("HTTP $code")
+                conn.disconnect()
+                current = URL(current, location)
+                return@repeat
+            }
+            if (code == 404) { conn.disconnect(); throw IOException("Kein Release gefunden") }
+            if (code !in 200..299) { conn.disconnect(); throw IOException("HTTP $code") }
+            return conn
+        }
+        throw IOException("Zu viele Weiterleitungen")
+    }
+
+    private fun httpGet(url: String): ByteArray {
+        val conn = open(url)
+        try { return conn.inputStream.use { it.readBytes() } } finally { conn.disconnect() }
+    }
+
+    private fun downloadTo(url: String, file: File, onProgress: (Float) -> Unit) {
+        val conn = open(url)
+        try {
+            val total = conn.contentLengthLong
+            conn.inputStream.use { input ->
+                file.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    var done = 0L
+                    var lastReport = 0L
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        done += n
+                        if (total > 0 && done - lastReport > 128 * 1024) {
+                            lastReport = done
+                            onProgress(done.toFloat() / total)
+                        }
+                    }
+                }
+            }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    internal const val EXTRA_VERSION = "version"
+}
