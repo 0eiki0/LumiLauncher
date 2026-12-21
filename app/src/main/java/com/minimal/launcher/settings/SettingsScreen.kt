@@ -47,6 +47,7 @@ import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.MoveToInbox
 import androidx.compose.material.icons.outlined.VpnKey
+import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import com.minimal.launcher.vpn.VpnStatus
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -88,6 +89,7 @@ enum class SettingsPage(val title: String, val icon: ImageVector) {
     Hidden("Ausgeblendete Apps", Icons.Outlined.VisibilityOff),
     Import("Von Lawnchair übernehmen", Icons.Outlined.MoveToInbox),
     Updates("Updates", Icons.Outlined.SystemUpdate),
+    Backup("Sicherung", Icons.Outlined.SettingsBackupRestore),
     Help("Bedienung", Icons.Outlined.TouchApp),
     ;
 
@@ -98,6 +100,7 @@ enum class SettingsPage(val title: String, val icon: ImageVector) {
             "news" -> News
             "home" -> Home
             "vpn" -> Vpn
+            "backup" -> Backup
             else -> null
         }
     }
@@ -190,6 +193,7 @@ private fun Overview(onOpen: (SettingsPage) -> Unit) {
         item {
             Group {
                 NavRow(SettingsPage.Updates, "Version ${Updater.currentVersion} · ${if (Prefs.autoUpdate) "automatisch" else "manuell"}", onOpen)
+                NavRow(SettingsPage.Backup, "Anordnung und Einstellungen sichern oder übernehmen", onOpen)
                 NavRow(SettingsPage.Help, "Gesten und Tipps", onOpen)
             }
         }
@@ -227,7 +231,7 @@ private fun newsSummary(): String {
 private fun UpdateBanner(onClick: () -> Unit) {
     val text = when (val s = Updater.state) {
         is UpdateState.Available -> "Version ${s.release.version} ist verfügbar"
-        is UpdateState.Ready -> "Version ${s.release.version} ist bereit zur Installation"
+        is UpdateState.Ready -> if (s.newPackage != null) "LumiLauncher zieht um – tippen für Details" else "Version ${s.release.version} ist bereit zur Installation"
         is UpdateState.NeedsConfirmation -> "Update auf ${s.release.version} wartet auf Bestätigung"
         else -> return
     }
@@ -319,6 +323,10 @@ private fun SubPage(page: SettingsPage, onBack: () -> Unit) {
                 SettingsPage.Weather -> weatherPage()
                 SettingsPage.News -> newsPage()
                 SettingsPage.Vpn -> vpnPage()
+                SettingsPage.Backup -> {
+                    item { Card("Sichern") { BackupExport() } }
+                    item { Card("Übernehmen") { BackupImport() } }
+                }
                 SettingsPage.Hidden -> hiddenPage()
                 SettingsPage.Import -> importPage()
                 SettingsPage.Updates -> item { Card { UpdateSettings() } }

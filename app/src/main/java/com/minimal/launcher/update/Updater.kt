@@ -35,11 +35,14 @@ sealed interface UpdateState {
     data object UpToDate : UpdateState
     data class Available(val release: Release) : UpdateState
     data class Downloading(val release: Release, val progress: Float) : UpdateState
-    data class Ready(val release: Release, val file: File) : UpdateState
+    /** [newPackage] != null: die neue Version hat einen anderen Paketnamen (Umzug, siehe [Updater.SUCCESSOR_PACKAGE]). */
+    data class Ready(val release: Release, val file: File, val newPackage: String? = null) : UpdateState
     data class Installing(val release: Release) : UpdateState
     /** Android wartet auf eine Bestätigung (erstes Update oder fehlende Berechtigung). */
     data class NeedsConfirmation(val release: Release, val intent: Intent, val permissionFor: File? = null) : UpdateState
     data class Failed(val message: String) : UpdateState
+    /** LumiLauncher ist in die neue App [packageName] umgezogen; diese hier wird nicht mehr aktualisiert. */
+    data class Moved(val packageName: String) : UpdateState
 }
 
 /**
@@ -51,6 +54,12 @@ sealed interface UpdateState {
  */
 object Updater {
     private const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
+
+    /**
+     * Neuer Paketname von LumiLauncher. Eine APK mit diesem Namen und demselben Schlüssel wird
+     * nicht als Fehler gewertet, sondern als Umzug angeboten (neue App neben der alten installieren).
+     */
+    const val SUCCESSOR_PACKAGE = "de.lumilauncher"
     /** Nach einem Fehler (z. B. offline) erst nach dieser Zeit erneut versuchen. */
     private const val RETRY_AFTER_ERROR_MS = 30 * 60 * 1000L
     @Volatile private var lastFailure = 0L
@@ -73,8 +82,13 @@ object Updater {
 
     /** Wird aufgerufen, wenn der Homescreen sichtbar wird. */
     fun onHomeVisible() {
+        if (successorInstalled()) {
+            state = UpdateState.Moved(SUCCESSOR_PACKAGE)
+            return
+        }
         when (val s = state) {
-            is UpdateState.Ready -> if (Prefs.autoUpdate) install(s)
+            // Ein Umzug in die neue App braucht immer dich (Sicherung, neue App als Standard festlegen)
+            is UpdateState.Ready -> if (Prefs.autoUpdate && s.newPackage == null) install(s)
             // Berechtigung wurde in den Einstellungen erteilt -> weitermachen
             is UpdateState.NeedsConfirmation -> if (s.permissionFor != null && canInstall()) {
                 install(UpdateState.Ready(s.release, s.permissionFor))
@@ -90,6 +104,10 @@ object Updater {
     }
 
     fun canInstall(): Boolean = app.packageManager.canRequestPackageInstalls()
+
+    /** Die neue App (anderer Paketname) ist schon installiert – nur relevant in der alten App. */
+    fun successorInstalled(): Boolean = app.packageName != SUCCESSOR_PACKAGE &&
+        runCatching { app.packageManager.getPackageInfo(SUCCESSOR_PACKAGE, 0); true }.getOrDefault(false)
 
     fun permissionIntent(): Intent =
         Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}"))
@@ -122,7 +140,7 @@ object Updater {
         if (job?.isActive == true) return
         job = scope.launch {
             downloadNow(release)
-            (state as? UpdateState.Ready)?.let { withContext(Dispatchers.Main) { install(it) } }
+            (state as? UpdateState.Ready)?.takeIf { it.newPackage == null }?.let { withContext(Dispatchers.Main) { install(it) } }
         }
     }
 
@@ -133,8 +151,8 @@ object Updater {
             dir.listFiles()?.forEach { it.delete() }
             val file = File(dir, "LumiLauncher-${release.version}.apk")
             downloadTo(release.apkUrl, file) { p -> state = UpdateState.Downloading(release, p) }
-            verify(file)
-            UpdateState.Ready(release, file)
+            val newPackage = verify(file)
+            UpdateState.Ready(release, file, newPackage)
         } catch (e: Exception) {
             lastFailure = System.currentTimeMillis()
             UpdateState.Failed("Download fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}")
@@ -151,10 +169,11 @@ object Updater {
             try {
                 val installer = app.packageManager.packageInstaller
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-                    setAppPackageName(app.packageName)
+                    val target = packageOf(ready.file) ?: app.packageName
+                    setAppPackageName(target)
                     setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
                     setPackageSource(PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE)
-                    if (Build.VERSION.SDK_INT >= 34) setRequestUpdateOwnership(true)
+                    if (Build.VERSION.SDK_INT >= 34 && target == app.packageName) setRequestUpdateOwnership(true)
                     setSize(ready.file.length())
                 }
                 val id = installer.createSession(params)
@@ -194,8 +213,8 @@ object Updater {
                 runCatching { context.startActivity(confirm) }
             }
             PackageInstaller.STATUS_SUCCESS -> {
-                // Normalerweise wird der Prozess vorher beendet und neu gestartet.
-                state = UpdateState.UpToDate
+                // Normalerweise wird der Prozess vorher beendet und neu gestartet – außer beim Umzug.
+                state = if (successorInstalled()) UpdateState.Moved(SUCCESSOR_PACKAGE) else UpdateState.UpToDate
             }
             else -> {
                 val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
@@ -250,12 +269,17 @@ object Updater {
 
     // ---------- Prüfung der APK ----------
 
-    private fun verify(file: File) {
+    private fun packageOf(file: File): String? =
+        app.packageManager.getPackageArchiveInfo(file.path, PackageManager.PackageInfoFlags.of(0))?.packageName
+
+    /** Gibt den neuen Paketnamen zurück, wenn die APK der Umzug in die neue App ist, sonst null. */
+    private fun verify(file: File): String? {
         val pm = app.packageManager
         val flags = PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
         val archive: PackageInfo = pm.getPackageArchiveInfo(file.path, flags)
             ?: throw IOException("Die Datei ist keine gültige APK")
-        if (archive.packageName != app.packageName) throw IOException("Falsche App in der APK (${archive.packageName})")
+        val moving = archive.packageName != app.packageName && archive.packageName == SUCCESSOR_PACKAGE
+        if (archive.packageName != app.packageName && !moving) throw IOException("Falsche App in der APK (${archive.packageName})")
         val own = pm.getPackageInfo(app.packageName, flags)
         if (archive.longVersionCode <= own.longVersionCode) throw IOException("Die APK ist nicht neuer als die installierte Version")
         val ownCerts = own.signingInfo?.apkContentsSigners?.map { it.toByteArray().contentHashCode() }?.toSet()
@@ -263,6 +287,14 @@ object Updater {
         if (ownCerts.isNullOrEmpty() || ownCerts != newCerts) {
             throw IOException("Die APK ist mit einem anderen Schlüssel signiert")
         }
+        return if (moving) archive.packageName else null
+    }
+
+    /** Umzug: Sicherung in „Download“ ablegen und die neue App installieren. Gibt den Dateipfad zurück. */
+    fun moveToNewApp(ready: UpdateState.Ready): String? {
+        val saved = runCatching { com.minimal.launcher.backup.Backup.saveToDownloads(app) }.getOrNull()
+        install(ready)
+        return saved
     }
 
     // ---------- HTTP ----------

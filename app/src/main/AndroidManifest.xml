@@ -16,6 +16,9 @@
     <queries>
         <!-- VPN Warden: Status für die VPN-Anzeige -->
         <package android:name="de.vpnwaechter" />
+        <!-- Umzug auf den neuen Paketnamen: alte und neue App finden sich gegenseitig -->
+        <package android:name="com.minimal.launcher" />
+        <package android:name="de.lumilauncher" />
         <!-- Browser, die Beiträge im Fenster (Custom Tab) anzeigen können -->
         <intent>
             <action android:name="android.support.customtabs.action.CustomTabsService" />

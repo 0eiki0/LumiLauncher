@@ -80,6 +80,18 @@ Vor dem ersten Release müssen unter *Settings → Secrets and variables → Act
 
 Den Schlüssel gut aufbewahren: Mit einem anderen Schlüssel signierte Versionen lassen sich nicht als Update installieren.
 
+## Sicherung und Umzug
+
+Unter *Lumi-Einstellungen → Sicherung* lässt sich der Homescreen als JSON-Datei sichern und wieder
+einspielen: Raster, Seiten, Dock, Ordner, eigene App-Namen, ausgeblendete Apps und alle Einstellungen.
+Nicht enthalten sind Widgets und Android-Berechtigungen.
+
+**Neuer Paketname:** Ab Version 1.1.0 heißt das Paket `de.lumilauncher` statt `com.minimal.launcher`.
+Für Android ist das eine neue App. Die letzte Version unter dem alten Namen erkennt das Update,
+speichert vor der Installation automatisch eine Sicherung in *Download* und installiert die neue App
+daneben. Die neue App bietet beim ersten Start an, diese Sicherung zu übernehmen. Danach die neue App
+als Standard-Launcher festlegen, Widgets und Berechtigungen neu einrichten und die alte App deinstallieren.
+
 ## Selbst bauen
 
 Voraussetzungen: Android Studio oder JDK 17+ und Android SDK 37.2.

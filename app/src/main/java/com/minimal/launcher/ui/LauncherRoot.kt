@@ -226,7 +226,7 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
 
             FolderOverlay(openFolder?.let { layout.findFolder(it) }, appsByKey, onClose = { openFolder = null })
 
-            if (!drawerOpen && openFolder == null && !dragState.active) UpdateChip()
+            if (!drawerOpen && openFolder == null && !dragState.active) { UpdateChip(); MigrationChip() }
             if (dragState.active) RemoveZone(dragState, geometry)
             DragOverlay(dragState, appsByKey)
         }

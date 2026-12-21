@@ -30,6 +30,8 @@ fun UpdateChip() {
     val context = LocalContext.current
     val state = Updater.state
     val text = when {
+        state is UpdateState.Moved -> "LumiLauncher ist umgezogen – neue App als Standard festlegen"
+        state is UpdateState.Ready && state.newPackage != null -> "LumiLauncher zieht um – tippen für Details"
         state is UpdateState.NeedsConfirmation -> "Update auf ${state.release.version} – tippen zum Bestätigen"
         state is UpdateState.Available && !Prefs.autoUpdate -> "LumiLauncher ${state.release.version} ist verfügbar"
         else -> return
@@ -45,6 +47,8 @@ fun UpdateChip() {
                 .clickable {
                     if (state is UpdateState.NeedsConfirmation) {
                         runCatching { context.startActivity(state.intent) }
+                    } else if (state is UpdateState.Moved) {
+                        runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     } else {
                         context.startActivity(
                             Intent(context, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SECTION, "update"),
@@ -55,3 +59,41 @@ fun UpdateChip() {
         )
     }
 }
+
+/**
+ * In der neuen App (de.lumilauncher): Ist die alte noch installiert, einmal anbieten,
+ * die Sicherung aus dem Download-Ordner zu übernehmen.
+ */
+@Composable
+fun MigrationChip() {
+    val context = LocalContext.current
+    if (Prefs.migrationDone || context.packageName != Updater.SUCCESSOR_PACKAGE) return
+    val oldInstalled = androidx.compose.runtime.remember {
+        runCatching { context.packageManager.getPackageInfo(OLD_PACKAGE, 0); true }.getOrDefault(false)
+    }
+    if (!oldInstalled) return
+    Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(top = 4.dp), contentAlignment = Alignment.TopCenter) {
+        androidx.compose.foundation.layout.Row(
+            Modifier.clip(RoundedCornerShape(50)).background(Color(0xCC202124)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Layout aus der alten Version übernehmen",
+                color = Color.White, fontSize = 13.sp,
+                modifier = Modifier
+                    .clickable {
+                        context.startActivity(
+                            Intent(context, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SECTION, "backup"),
+                        )
+                    }
+                    .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+            )
+            Text(
+                "✕", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp,
+                modifier = Modifier.clickable { Prefs.migrationDone = true }.padding(start = 6.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+            )
+        }
+    }
+}
+
+private const val OLD_PACKAGE = "com.minimal.launcher"

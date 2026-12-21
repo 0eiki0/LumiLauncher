@@ -26,6 +26,14 @@ object Prefs {
         sp = context.getSharedPreferences("launcher", Context.MODE_PRIVATE)
     }
 
+    /** Roh-Zugriff für Sicherung und Wiederherstellung. */
+    internal val store: SharedPreferences get() = sp
+
+    private val delegates = mutableListOf<PrefDelegate<*>>()
+
+    /** Nach einer Wiederherstellung alle Werte neu einlesen (der Homescreen aktualisiert sich sofort). */
+    internal fun reloadAll() = delegates.forEach { it.reload() }
+
     // Homescreen
     var columns by intPref("columns", 4)
     var rows by intPref("rows", 5)
@@ -41,6 +49,8 @@ object Prefs {
     /** 0 = Systemfarbe, 1 = Farbe aus dem App-Icon, sonst feste Farbe (ARGB) */
     var badgeColor by intPref("badge_color", 0xFFE5484D.toInt())
     var homeInitialized by boolPref("home_init", false)
+    /** Hinweis „Einstellungen aus der alten Version übernehmen“ erledigt oder weggeklickt. */
+    var migrationDone by boolPref("migration_done", false)
     /** Nur noch für die Übernahme aus Version 1. */
     var homeApps by listPref("home_apps")
     var hiddenApps by listPref("hidden_apps")
@@ -162,6 +172,8 @@ object Prefs {
         private val write: SharedPreferences.Editor.(String, T) -> Unit,
     ) : ReadWriteProperty<Any?, T> {
         private val state by lazy { mutableStateOf(sp.read(key, default)) }
+        init { delegates += this }
+        fun reload() { state.value = sp.read(key, default) }
         override fun getValue(thisRef: Any?, property: KProperty<*>): T = state.value
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
             state.value = value

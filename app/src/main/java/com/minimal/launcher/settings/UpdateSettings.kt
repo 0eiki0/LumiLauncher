@@ -109,13 +109,27 @@ fun UpdateSettings() {
                 Spacer(Modifier.height(8.dp))
                 LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
             }
-            is UpdateState.Ready -> {
+            is UpdateState.Ready -> if (state.newPackage != null) {
+                MoveInfo(state)
+            } else {
                 Text("Version ${state.release.version} ist bereit.")
                 Button(onClick = { Updater.install(state) }, modifier = Modifier.padding(top = 8.dp)) {
                     Text("Jetzt installieren")
                 }
             }
             is UpdateState.Installing -> Text("Installiere Version ${state.release.version} …")
+            is UpdateState.Moved -> {
+                Text("LumiLauncher ist umgezogen", fontWeight = FontWeight.Medium)
+                Text(
+                    "Die neue App ist installiert. Lege sie als Standard-Launcher fest und übernimm dort unter " +
+                        "Einstellungen → Sicherung die Datei aus dem Ordner „Download“. Danach kannst du diese alte App deinstallieren.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(
+                    onClick = { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) } },
+                    modifier = Modifier.padding(top = 8.dp),
+                ) { Text("Standard-Launcher wählen") }
+            }
             is UpdateState.NeedsConfirmation -> {
                 Text(
                     if (state.permissionFor != null) "Bitte erlaube LumiLauncher, Apps zu installieren."
@@ -142,4 +156,25 @@ private fun ReleaseNotes(notes: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 4.dp),
     )
+}
+
+@Composable
+private fun MoveInfo(state: UpdateState.Ready) {
+    var saved by remember { mutableStateOf<String?>(null) }
+    Text("LumiLauncher bekommt einen neuen Paketnamen", fontWeight = FontWeight.Medium)
+    Text(
+        "Ab Version ${state.release.version} heißt die App intern ${state.newPackage}. Android behandelt sie als neue App: " +
+            "Sie wird neben dieser installiert. Vorher wird eine Sicherung deines Layouts und deiner Einstellungen im Ordner " +
+            "„Download“ gespeichert, die du in der neuen App übernimmst. Widgets und Berechtigungen richtest du dort neu ein.",
+        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Button(onClick = { saved = Updater.moveToNewApp(state) ?: "" }, modifier = Modifier.padding(top = 8.dp)) {
+        Text("Sicherung speichern und neue App installieren")
+    }
+    saved?.let {
+        Text(
+            if (it.isNotEmpty()) "✓ Sicherung gespeichert: $it" else "Sicherung konnte nicht gespeichert werden – bitte unter Einstellungen → Sicherung von Hand speichern.",
+            fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp),
+        )
+    }
 }
