@@ -176,6 +176,8 @@ object Prefs {
         fun reload() { state.value = sp.read(key, default) }
         override fun getValue(thisRef: Any?, property: KProperty<*>): T = state.value
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
+            // Regler melden beim Ziehen laufend denselben Wert; den nicht jedes Mal neu speichern
+            if (value == state.value && sp.contains(key)) return
             state.value = value
             sp.edit { write(key, value) }
         }

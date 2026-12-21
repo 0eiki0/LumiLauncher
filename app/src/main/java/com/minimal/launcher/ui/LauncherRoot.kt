@@ -1,5 +1,8 @@
 package com.minimal.launcher.ui
 
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.snapshotFlow
@@ -44,8 +47,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -89,9 +90,13 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
     val geometry = remember { HomeGeometry() }
 
     // Wer eine App startet und zurückkommt, landet wieder auf dem Homescreen.
+    // Drawer und Ordner dabei ohne Animation schließen (neuer Schlüssel), sonst liefe sie erst beim Zurückkommen ab.
+    var overlayKey by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         drawerOpen = false
         openFolder = null
+        Dialogs.closeMenus++
+        overlayKey++
     }
 
     key(newsEnabled) {
@@ -102,8 +107,9 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
 
         // Hintergrundbild auf der News-Seite weichzeichnen, je weiter man hineinwischt.
         val activity = context as? Activity
-        LaunchedEffect(pagerState, newsEnabled) {
-            if (activity == null || !isBlurSupported(activity)) return@LaunchedEffect
+        val blurOn = blurSupported()
+        LaunchedEffect(pagerState, newsEnabled, blurOn) {
+            if (activity == null || !blurOn) return@LaunchedEffect
             snapshotFlow {
                 if (!newsEnabled) 0f
                 else (1f - (pagerState.currentPage + pagerState.currentPageOffsetFraction)).coerceIn(0f, 1f) * Prefs.newsBlur / 100f
@@ -119,7 +125,10 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
                 homeMenu = false
                 widgetPicker = false
                 openFolder = null
-                pagerState.animateScrollToPage(offset)
+                Dialogs.closeMenus++
+                // Eigene Coroutine: Greift man in die Animation ein, wird nur sie abgebrochen,
+                // nicht das Warten auf den nächsten Druck auf Home.
+                launch { pagerState.animateScrollToPage(offset) }
             }
         }
 
@@ -154,8 +163,12 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
                     if (HomeStore.layout.pageItems(cur).isEmpty()) break
                     HomeStore.addEmptyPage()
                 }
-                pagerState.animateScrollToPage(next + offset)
-                drag.move(dragState.position)
+                // Umblättern zu Ende führen, auch wenn der Finger den Rand schon verlässt. Sonst bliebe der
+                // Bildschirm zwischen zwei Seiten stehen. Danach das Ziel unter dem Finger neu bestimmen.
+                scope.launch {
+                    pagerState.animateScrollToPage(next + offset)
+                    drag.move(dragState.position)
+                }.join()
             }
         }
 
@@ -163,16 +176,31 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
             derivedStateOf { !newsEnabled || pagerState.currentPage + pagerState.currentPageOffsetFraction > 0.02f }
         }
         val dockPadding = with(density) { dockAreaPx.toDp() }
+        val newsVisible by remember { derivedStateOf { newsEnabled && pagerState.settledPage == 0 } }
+        // VPN-Anzeige nur aktualisieren, wenn Seite 1 ruhig zu sehen ist
+        val headerActive = remember { { !drawerOpen && !pagerState.isScrollInProgress && pagerState.currentPage == offset } }
+
+        // Alle Seiten fertig aufgebaut halten, damit beim Wischen nichts mehr aufgebaut werden muss. Direkt nach
+        // dem Start erst nur die Nachbarseite, damit der Homescreen schnell erscheint.
+        var allPagesReady by remember { mutableStateOf(false) }
+        LaunchedEffect(apps.isNotEmpty()) {
+            if (apps.isEmpty()) return@LaunchedEffect
+            delay(800)
+            snapshotFlow { pagerState.isScrollInProgress }.first { !it }
+            allPagesReady = true
+        }
+        // Beim Ziehen immer alle: Würde die Startseite des Icons entfernt, bräche das Ziehen ab.
+        val keepPages = if (allPagesReady || dragState.active) offset + layout.pageCount else 1
 
         Box(Modifier.fillMaxSize().onSizeChanged { rootWidthPx = it.width }) {
             HorizontalPager(
                 state = pagerState,
-                beyondViewportPageCount = 1,
+                beyondViewportPageCount = keepPages,
                 userScrollEnabled = !dragState.active,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
                 if (newsEnabled && page == 0) {
-                    NewsScreen(isVisible = pagerState.currentPage == 0)
+                    NewsScreen(isVisible = newsVisible)
                 } else {
                     HomePage(
                         pageIndex = page - offset,
@@ -183,6 +211,7 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
                         widgets = widgets,
                         editMode = editMode,
                         bottomPadding = dockPadding,
+                        headerActive = headerActive,
                         onEditDone = { editMode = false },
                         onOpenDrawer = { drawerOpen = true },
                         onLongPressEmpty = { homeMenu = true },
@@ -191,40 +220,46 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
                 }
             }
 
-            if (homeVisible) {
-                Column(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .onSizeChanged { dockAreaPx = it.height }
-                        .graphicsLayer {
-                            alpha = if (!newsEnabled) 1f
-                            else (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
-                        }
-                        .homeGestures(
-                            onUp = { drawerOpen = true },
-                            onDown = { expandNotifications(context) },
-                            onLongPress = { homeMenu = true },
-                        )
-                        .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 10.dp),
-                ) {
-                    PageIndicator(count = layout.pageCount, current = pagerState.currentPage - offset)
-                    Dock(layout.dockItems, appsByKey, drag, geometry, onOpenFolder = { openFolder = it })
-                }
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .onSizeChanged { dockAreaPx = it.height }
+                    // Auf der News-Seite nicht platzieren (unsichtbar, nicht antippbar), aber aufgebaut lassen:
+                    // sonst müsste das Dock beim Zurückwischen mitten in der Bewegung neu entstehen.
+                    .layout { measurable, constraints ->
+                        val p = measurable.measure(constraints)
+                        layout(p.width, p.height) { if (homeVisible) p.place(0, 0) }
+                    }
+                    .graphicsLayer {
+                        alpha = if (!newsEnabled) 1f
+                        else (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
+                    }
+                    .homeGestures(
+                        onUp = { drawerOpen = true },
+                        onDown = { expandNotifications(context) },
+                        onLongPress = { homeMenu = true },
+                    )
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 10.dp),
+            ) {
+                PageIndicator(count = layout.pageCount, currentPage = { pagerState.currentPage - offset })
+                Dock(layout.dockItems, appsByKey, drag, geometry, onOpenFolder = { openFolder = it })
             }
 
             // Beim Ziehen aus dem Drawer bleibt er unsichtbar im Hintergrund, damit die Geste weiterläuft.
-            AnimatedVisibility(
-                visible = drawerOpen,
-                enter = slideInVertically { it / 3 } + fadeIn(),
-                exit = slideOutVertically { it / 3 } + fadeOut(),
-                modifier = Modifier.graphicsLayer { alpha = if (dragState.external) 0f else 1f },
-            ) {
-                AppDrawer(apps = apps, drag = drag, onClose = { drawerOpen = false })
-            }
+            key(overlayKey) {
+                AnimatedVisibility(
+                    visible = drawerOpen,
+                    enter = slideInVertically { it / 3 } + fadeIn(),
+                    exit = slideOutVertically { it / 3 } + fadeOut(),
+                    modifier = Modifier.graphicsLayer { alpha = if (dragState.external) 0f else 1f },
+                ) {
+                    AppDrawer(apps = apps, drag = drag, onClose = { drawerOpen = false })
+                }
 
-            FolderOverlay(openFolder?.let { layout.findFolder(it) }, appsByKey, onClose = { openFolder = null })
+                FolderOverlay(openFolder?.let { layout.findFolder(it) }, appsByKey, onClose = { openFolder = null })
+            }
 
             if (!drawerOpen && openFolder == null && !dragState.active) { UpdateChip(); MigrationChip() }
             if (dragState.active) RemoveZone(dragState, geometry)
@@ -269,7 +304,7 @@ private fun RemoveZone(state: DragState, geometry: HomeGeometry) {
         Modifier
             .fillMaxWidth()
             .background(Brush.verticalGradient(listOf(color, Color.Transparent)))
-            .onGloballyPositioned { geometry.removeZone = it.boundsInRoot() }
+            .onPlaced { geometry.removeZone = it }
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(top = 2.dp, bottom = 6.dp),
         contentAlignment = Alignment.Center,

@@ -1,5 +1,6 @@
 package com.minimal.launcher.ui
 
+import kotlinx.coroutines.flow.drop
 import com.minimal.launcher.Prefs
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
@@ -116,6 +117,7 @@ fun GlassLayer(
     val composition = rememberCompositionContext()
     val currentContent by rememberUpdatedState(content)
     val currentDismiss by rememberUpdatedState(onDismiss)
+    LaunchedEffect(Unit) { snapshotFlow { Dialogs.closeMenus }.drop(1).collect { currentDismiss() } }
 
     DisposableEffect(Unit) {
         val activity = parentView.context.findActivity()

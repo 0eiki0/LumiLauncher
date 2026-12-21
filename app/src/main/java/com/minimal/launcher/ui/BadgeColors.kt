@@ -41,7 +41,7 @@ fun badgeTextColor(bg: Color): Color = if (bg.luminance() > 0.55f) Color(0xFF1B1
 
 /** Hauptfarbe eines App-Icons, wie beim Pixel Launcher. Wird pro App einmal berechnet. */
 object IconColors {
-    private val cache = HashMap<String, Color>()
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, Color>()
 
     fun of(app: AppEntry): Color = cache.getOrPut(app.key + "@" + app.icon.hashCode()) {
         dominant(app.icon)?.let { Color(it) } ?: DefaultBadgeColor

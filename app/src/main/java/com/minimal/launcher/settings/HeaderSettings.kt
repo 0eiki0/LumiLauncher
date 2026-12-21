@@ -151,7 +151,7 @@ internal fun VpnSourceSettings() {
 @Composable
 internal fun VpnAppearanceSettings() {
     FontScaleSlider(Prefs.vpnScale) { Prefs.vpnScale = it }
-    val info = rememberVpnInfo()
+    val info by rememberVpnInfo()
     WallpaperPreview(alignEnd = Prefs.weatherLeft) {
         VpnWidget(info, compact = true, alignEnd = Prefs.weatherLeft, scale = Prefs.vpnScale / 100f)
     }

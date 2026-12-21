@@ -1,5 +1,13 @@
 package com.minimal.launcher.apps
 
+import com.minimal.launcher.ui.BADGE_COLOR_ICON
+import com.minimal.launcher.ui.IconColors
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -54,9 +62,15 @@ object AppRepository {
     /**
      * Fertig gezeichnete Icons, damit bei einem App-Update nicht alle Icons neu gezeichnet werden.
      * Schlüssel: App-Schlüssel; ungültig, sobald sich ihr Paket ändert oder der Icon-Stil wechselt.
+     * Wird nur innerhalb von [loadMutex] geändert.
      */
     private val iconCache = java.util.concurrent.ConcurrentHashMap<String, ImageBitmap>()
-    @Volatile private var iconCacheMono: Boolean? = null
+    private var iconCacheMono: Boolean? = null
+
+    /** Immer nur ein Ladevorgang, sonst könnte ein älterer eine neuere Liste oder neue Icons überschreiben. */
+    private val loadMutex = Mutex()
+    /** Geänderte Pakete (mit Benutzer), deren Icons vor dem nächsten Laden zu verwerfen sind. */
+    private val dirty = java.util.concurrent.ConcurrentLinkedQueue<(String) -> Boolean>()
 
     private val _apps = MutableStateFlow<List<AppEntry>>(emptyList())
     val apps: StateFlow<List<AppEntry>> = _apps
@@ -110,9 +124,9 @@ object AppRepository {
     private fun changed(packageName: String?, user: UserHandle?) {
         if (packageName != null) {
             val serial = user?.let { runCatching { userManager.getSerialNumberForUser(it) }.getOrNull() }
-            iconCache.keys.removeIf { k -> k.substringBefore('/') == packageName && (serial == null || k.endsWith("#$serial")) }
+            dirty += { k -> k.substringBefore('/') == packageName && (serial == null || k.endsWith("#$serial")) }
         } else {
-            iconCache.clear()
+            dirty += { true }
         }
         reload(debounce = true)
     }
@@ -125,38 +139,53 @@ object AppRepository {
         loadJob?.cancel()
         loadJob = scope.launch {
             if (debounce) kotlinx.coroutines.delay(800)
-            val list = withLabels(load())
-            _apps.value = list
+            val list = loadMutex.withLock {
+                // Beim Start zuerst die Apps auf dem Homescreen zeigen, der Rest folgt gleich danach
+                val firstRun = _apps.value.isEmpty()
+                val list = withLabels(load(onHomeReady = { if (firstRun) _apps.value = withLabels(it) }))
+                ensureActive()
+                _apps.value = list
+                list
+            }
             if (!Prefs.homeInitialized && list.isNotEmpty()) {
                 withContext(Dispatchers.Main) { HomeStore.applyDefaults(list) }
             }
         }
     }
 
-    private fun load(): List<AppEntry> {
+    private suspend fun load(onHomeReady: (List<AppEntry>) -> Unit): List<AppEntry> = coroutineScope {
+        while (true) { val outdated = dirty.poll() ?: break; iconCache.keys.removeIf(outdated) }
         val mono = Prefs.monochromeIcons
         if (iconCacheMono != mono) { iconCache.clear(); iconCacheMono = mono }
         val me = Process.myUserHandle()
-        return launcherApps.profiles.flatMap { user ->
+        val found = launcherApps.profiles.flatMap { user ->
             if (user != me && runCatching { userManager.isQuietModeEnabled(user) }.getOrDefault(false)) {
                 return@flatMap emptyList()
             }
             val serial = userManager.getSerialNumberForUser(user)
-            launcherApps.getActivityList(null, user).mapNotNull { info ->
+            launcherApps.getActivityList(null, user).map { "${it.componentName.flattenToShortString()}#$serial" to it }
+        }
+        // Icons auf mehreren Kernen zeichnen
+        suspend fun entries(infos: List<Pair<String, LauncherActivityInfo>>) = infos.map { (key, info) ->
+            async {
                 runCatching {
-                    val key = "${info.componentName.flattenToShortString()}#$serial"
                     AppEntry(
                         key = key,
                         label = info.label.toString(),
                         packageName = info.componentName.packageName,
                         component = info.componentName,
-                        user = user,
+                        user = info.user,
                         icon = iconCache.getOrPut(key) { renderIcon(info, ICON_PX, mono) },
-                        isWork = user != me,
-                    )
+                        isWork = info.user != me,
+                    ).also { if (Prefs.badgeColor == BADGE_COLOR_ICON) IconColors.of(it) } // Badge-Farbe gleich mit berechnen
                 }.getOrNull()
             }
-        }
+        }.awaitAll().filterNotNull()
+
+        val (home, rest) = found.partition { HomeStore.contains(it.first) }
+        val homeEntries = entries(home)
+        if (homeEntries.isNotEmpty()) onHomeReady(homeEntries)
+        homeEntries + entries(rest)
     }
 
     fun launch(app: AppEntry) {
@@ -193,14 +222,22 @@ object AppRepository {
 
     private const val ICON_PX = 192
 
+    /** Als HARDWARE-Bild liegt das Icon gleich im Grafikspeicher und muss beim ersten Anzeigen nicht hochgeladen werden. */
     private fun renderIcon(info: LauncherActivityInfo, size: Int, mono: Boolean): ImageBitmap {
+        val drawn = drawIcon(info, size, mono)
+        val gpu = runCatching { drawn.copy(Bitmap.Config.HARDWARE, false) }.getOrNull() ?: return drawn.asImageBitmap()
+        drawn.recycle()
+        return gpu.asImageBitmap()
+    }
+
+    private fun drawIcon(info: LauncherActivityInfo, size: Int, mono: Boolean): Bitmap {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         if (!mono) {
             val d = info.getBadgedIcon(0).mutate()
             d.setBounds(0, 0, size, size)
             d.draw(canvas)
-            return bmp.asImageBitmap()
+            return bmp
         }
         // Einfarbige Darstellung: dezenter Kreis + monochrome Ebene des Icons
         val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2EFFFFFF }
@@ -220,6 +257,6 @@ object AppRepository {
             d.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
             d.draw(canvas)
         }
-        return bmp.asImageBitmap()
+        return bmp
     }
 }

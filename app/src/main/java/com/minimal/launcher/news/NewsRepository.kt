@@ -64,25 +64,44 @@ object NewsRepository {
 
     private const val MAX_AGE_MS = 15 * 60 * 1000L
 
-    fun invalidate() = _state.update { it.copy(updatedAt = 0) }
+    /** Nach einem Fehler (z. B. offline) erst nach dieser Zeit von selbst erneut versuchen. */
+    private const val RETRY_AFTER_ERROR_MS = 5 * 60 * 1000L
+    @Volatile private var lastFailure = 0L
+
+    fun invalidate() {
+        lastFailure = 0
+        _state.update { it.copy(updatedAt = 0) }
+    }
+
+    /** Ob [refresh] ohne force gerade etwas laden würde. */
+    fun isStale(): Boolean {
+        val s = _state.value
+        val now = System.currentTimeMillis()
+        return !s.loading && now - s.updatedAt >= MAX_AGE_MS && now - lastFailure >= RETRY_AFTER_ERROR_MS
+    }
 
     /** Nur für Tests. */
     internal fun setStateForTest(state: NewsState) { _state.value = state }
 
     fun refresh(force: Boolean = false) {
-        val s = _state.value
-        if (s.loading) return
-        if (!force && System.currentTimeMillis() - s.updatedAt < MAX_AGE_MS) return
+        if (_state.value.loading) return
+        if (!force && !isStale()) return
         _state.update { it.copy(loading = true) }
         scope.launch {
             val feeds = Prefs.feeds.filter { it.enabled }
             val results = feeds.map { feed -> async { runCatching { fetch(feed) } } }.awaitAll()
-            val articles = results.flatMap { it.getOrDefault(emptyList()) }
+            val before = _state.value
+            // Nicht erreichbare Quellen behalten ihre bisherigen Beiträge (z. B. kurz ohne Netz)
+            val articles = feeds.zip(results)
+                .flatMap { (feed, r) -> r.getOrElse { before.articles.filter { a -> a.source == feed.name } } }
                 .distinctBy { it.id }
                 .sortedByDescending { it.published ?: Instant.EPOCH }
                 .take(150)
             val failed = feeds.zip(results).filter { it.second.isFailure }.map { it.first.name }
-            _state.value = NewsState(articles, false, failed, System.currentTimeMillis())
+            val now = System.currentTimeMillis()
+            val allFailed = feeds.isNotEmpty() && failed.size == feeds.size
+            if (allFailed) lastFailure = now
+            _state.value = NewsState(articles, false, failed, if (allFailed) before.updatedAt else now)
         }
     }
 
@@ -193,11 +212,13 @@ object NewsRepository {
 
     private fun absolute(url: String) = if (url.startsWith("//")) "https:$url" else url
 
+    private val whitespace = Regex("\\s+")
+
     private fun clean(html: String): String {
         if (html.isBlank()) return ""
         return Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY).toString()
             .replace('\uFFFC', ' ')
-            .replace(Regex("\\s+"), " ")
+            .replace(whitespace, " ")
             .trim()
     }
 

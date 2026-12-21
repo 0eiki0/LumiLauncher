@@ -63,7 +63,7 @@ object WeatherRepository {
     internal fun setStateForTest(state: WeatherState) { _state.value = state }
 
     private val maxAgeMs get() = Prefs.weatherIntervalMin * 60_000L
-    /** Nach einem Fehler (z. B. kein Netz) nicht bei jedem Zurückkehren zum Homescreen erneut versuchen. */
+    /** Nach einem Fehler (z. B. kein Netz oder kein Standort) nicht bei jedem Zurückkehren zum Homescreen erneut versuchen. */
     private const val RETRY_AFTER_ERROR_MS = 10 * 60 * 1000L
     /** Ein Standort, der jünger ist, reicht fürs Wetter (spart eine neue Ortung). Einstellbar. */
     private val locationMaxAgeMs get() = Prefs.locationIntervalMin * 60_000L
@@ -89,7 +89,7 @@ object WeatherRepository {
         val current = _state.value.weather
         val now0 = System.currentTimeMillis()
         if (!force && current != null && now0 - current.fetchedAt < maxAgeMs) return@withLock
-        if (!force && _state.value.error != null && now0 - lastAttempt < RETRY_AFTER_ERROR_MS) return@withLock
+        if (!force && (_state.value.error != null || _state.value.needsSetup) && now0 - lastAttempt < RETRY_AFTER_ERROR_MS) return@withLock
         lastAttempt = now0
 
         _state.update { it.copy(loading = true, error = null) }

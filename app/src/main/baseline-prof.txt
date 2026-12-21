@@ -1,0 +1,4 @@
+# Eigener Code des Launchers: Android übersetzt ihn vorab, statt ihn bei der ersten Benutzung
+# nach jedem Update erst zu interpretieren (Compose bringt ein eigenes Profil mit).
+HSPLcom/minimal/launcher/**;->**(**)**
+Lcom/minimal/launcher/**;

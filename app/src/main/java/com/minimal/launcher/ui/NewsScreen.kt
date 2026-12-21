@@ -90,24 +90,28 @@ fun NewsScreen(isVisible: Boolean) {
     // Was beim Öffnen der Seite schon gesehen war. Fest für diesen Besuch, damit beim Lesen nichts verschwindet.
     var seenAtOpen by remember { mutableStateOf(NewsSeen.seen.keys) }
     val seenThisVisit = remember { mutableSetOf<String>() }
-    LaunchedEffect(isVisible) {
+    LaunchedEffect(isVisible, Prefs.newsOnlyUnseen) {
         if (isVisible) {
-            seenAtOpen = NewsSeen.seen.keys
-            onlyNew = Prefs.newsOnlyUnseen
-            listState.scrollToItem(0)
             // Alles, was beim Ansehen auf dem Bildschirm auftaucht, gilt als gesehen.
             snapshotFlow { listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String } }
                 .collect { keys -> seenThisVisit += keys.filter { it.startsWith(ARTICLE_KEY) }.map { it.removePrefix(ARTICLE_KEY) } }
-        } else if (seenThisVisit.isNotEmpty()) {
+        } else {
+            // Schon beim Verlassen für den nächsten Besuch vorbereiten, damit die Liste beim Hinwischen fertig ist.
             NewsSeen.markSeen(seenThisVisit.toList())
             seenThisVisit.clear()
+            seenAtOpen = NewsSeen.seen.keys
+            onlyNew = Prefs.newsOnlyUnseen
+            listState.scrollToItem(0)
         }
     }
 
-    val sources = state.articles.map { it.source }.distinct()
-    val bySource = if (filter == null) state.articles else state.articles.filter { it.source == filter }
-    val newCount = bySource.count { it.id !in seenAtOpen }
-    val shown = if (onlyNew) bySource.filter { it.id !in seenAtOpen } else bySource
+    val sources = remember(state.articles) { state.articles.map { it.source }.distinct() }
+    val bySource = remember(state.articles, filter) {
+        if (filter == null) state.articles else state.articles.filter { it.source == filter }
+    }
+    val unseen = remember(bySource, seenAtOpen) { bySource.filter { it.id !in seenAtOpen } }
+    val newCount = unseen.size
+    val shown = if (onlyNew) unseen else bySource
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     val dim = Color.White.copy(alpha = 0.6f)
     val showImages = Prefs.newsImages
@@ -169,7 +173,11 @@ fun NewsScreen(isVisible: Boolean) {
                         }
                     }
                 }
-                itemsIndexed(shown, key = { _, a -> ARTICLE_KEY + a.id }) { index, a ->
+                itemsIndexed(
+                    shown,
+                    key = { _, a -> ARTICLE_KEY + a.id },
+                    contentType = { index, a -> if (index == 0 && showImages && a.imageUrl != null) "hero" else "row" },
+                ) { index, a ->
                     val read = a.id in NewsSeen.opened
                     if (index == 0 && showImages && a.imageUrl != null) {
                         HeroArticle(a, showSummary = Prefs.newsSummaries, read = read)
@@ -218,7 +226,7 @@ private fun timeText(a: Article): String = a.published?.let {
 private fun HeroArticle(a: Article, showSummary: Boolean, read: Boolean) {
     val alpha = if (read) 0.55f else 1f
     Column(Modifier.fillMaxWidth().openArticle(a).padding(top = 4.dp, bottom = 14.dp).graphicsLayer { this.alpha = alpha }) {
-        NewsImage(a.imageUrl!!, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(18.dp)), widthPx = 900)
+        NewsImage(a.imageUrl!!, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(18.dp)), widthPx = NewsImages.HERO_PX)
         Spacer(Modifier.height(10.dp))
         Text(a.source + timeText(a), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
         Spacer(Modifier.height(4.dp))
@@ -248,14 +256,16 @@ private fun ArticleRow(a: Article, showSummary: Boolean, showImage: Boolean, rea
         }
         if (showImage && a.imageUrl != null) {
             Spacer(Modifier.width(14.dp))
-            NewsImage(a.imageUrl, Modifier.padding(top = 18.dp).size(84.dp).clip(RoundedCornerShape(14.dp)), widthPx = 260)
+            NewsImage(a.imageUrl, Modifier.padding(top = 18.dp).size(84.dp).clip(RoundedCornerShape(14.dp)), widthPx = NewsImages.ROW_PX)
         }
     }
 }
 
 @Composable
 private fun NewsImage(url: String, modifier: Modifier, widthPx: Int) {
-    val image by produceState(NewsImages.cached(url), url) { if (value == null) value = NewsImages.load(url, widthPx) }
+    val image by produceState(NewsImages.cached(url, widthPx), url, widthPx) {
+        value = NewsImages.cached(url, widthPx) ?: NewsImages.load(url, widthPx)
+    }
     Box(modifier.background(Color.White.copy(alpha = 0.08f))) {
         image?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }

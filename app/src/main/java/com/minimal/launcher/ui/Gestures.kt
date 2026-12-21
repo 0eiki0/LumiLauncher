@@ -13,7 +13,7 @@ import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalHapticFeedback
 
 /**
@@ -41,7 +41,8 @@ fun Modifier.itemGestures(
     val cancel by rememberUpdatedState(onDragCancel)
 
     return this
-        .onGloballyPositioned { coords[0] = it }
+        // onPlaced statt onGloballyPositioned: Letzteres liefe beim Wischen für jedes Icon in jedem Bild
+        .onPlaced { coords[0] = it }
         .pointerInput(key) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)

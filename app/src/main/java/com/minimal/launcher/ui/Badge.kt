@@ -1,5 +1,9 @@
 package com.minimal.launcher.ui
 
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import com.minimal.launcher.notifications.Badges
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -27,6 +31,13 @@ private val BadgeRing = Color(0xFF1B1B1F)
 const val BADGE_OFF = 0
 const val BADGE_DOT = 1
 const val BADGE_COUNT = 2
+
+/** Anzahl für eine App; löst nur dann ein Neuzeichnen aus, wenn sich genau diese Zahl ändert. */
+@Composable
+fun rememberBadgeCount(app: AppEntry?): Int {
+    val count by remember(app) { derivedStateOf { Badges.countFor(app) } }
+    return count
+}
 
 /** Icon mit Benachrichtigungs-Punkt oder -Zahl oben rechts. */
 @Composable

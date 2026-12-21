@@ -1,5 +1,8 @@
 package com.minimal.launcher.news
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
+import android.graphics.Bitmap
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -23,27 +26,47 @@ object NewsImages {
     private lateinit var dir: File
     private const val MAX_FILES = 400
 
+    /** Breiten, in denen Bilder angezeigt werden: großer Aufmacher und kleines Bild in der Liste. */
+    const val HERO_PX = 900
+    const val ROW_PX = 260
+
     fun init(context: Context) {
         dir = File(context.cacheDir, "news-images").apply { mkdirs() }
-        // Alte Dateien aufräumen
-        dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(MAX_FILES)?.forEach { it.delete() }
+        // Alte Dateien im Hintergrund aufräumen, damit der Start nicht darauf wartet
+        CoroutineScope(Dispatchers.IO).launch {
+            dir.listFiles()?.map { it to it.lastModified() }?.sortedByDescending { it.second }?.drop(MAX_FILES)?.forEach { it.first.delete() }
+        }
     }
 
-    fun cached(url: String): ImageBitmap? = memory.get(url)
+    // Die Breite gehört zum Schlüssel: sonst erschiene ein kleines Vorschaubild später unscharf als großer Aufmacher.
+    private fun key(url: String, widthPx: Int) = "$widthPx|$url"
+
+    fun cached(url: String, widthPx: Int): ImageBitmap? = memory.get(key(url, widthPx))
 
     /** Nur für Tests. */
-    internal fun putForTest(url: String, image: ImageBitmap) { memory.put(url, image) }
+    internal fun putForTest(url: String, image: ImageBitmap) {
+        listOf(HERO_PX, ROW_PX).forEach { memory.put(key(url, it), image) }
+    }
 
     suspend fun load(url: String, widthPx: Int): ImageBitmap? = withContext(Dispatchers.IO) {
-        memory.get(url)?.let { return@withContext it }
+        cached(url, widthPx)?.let { return@withContext it }
         parallel.withPermit {
             runCatching {
                 val file = File(dir, hash(url))
                 val bytes = if (file.exists()) file.readBytes().also { file.setLastModified(System.currentTimeMillis()) }
-                else Http.get(url).also { file.writeBytes(it) }
-                decode(bytes, widthPx)?.also { memory.put(url, it) }
+                else Http.get(url).also { save(file, it) }
+                val image = decode(bytes, widthPx)
+                if (image != null) memory.put(key(url, widthPx), image) else file.delete()
+                image
             }.getOrNull()
         }
+    }
+
+    /** Erst vollständig schreiben, dann umbenennen: ein Abbruch hinterlässt so kein halbes Bild. */
+    private fun save(file: File, bytes: ByteArray) {
+        val tmp = File.createTempFile("dl", ".tmp", dir)
+        tmp.writeBytes(bytes)
+        if (!tmp.renameTo(file)) tmp.delete()
     }
 
     private fun decode(bytes: ByteArray, widthPx: Int): ImageBitmap? {
@@ -52,8 +75,12 @@ object NewsImages {
         if (bounds.outWidth <= 0) return null
         var sample = 1
         while (bounds.outWidth / (sample * 2) >= widthPx) sample *= 2
-        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()
+        fun decodeAs(config: Bitmap.Config) = BitmapFactory.decodeByteArray(
+            bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = config },
+        )
+        // HARDWARE liegt gleich im Grafikspeicher: kein Hochladen (Ruckler) beim ersten Anzeigen, halber Speicher
+        val bitmap = runCatching { decodeAs(Bitmap.Config.HARDWARE) }.getOrNull() ?: decodeAs(Bitmap.Config.ARGB_8888)
+        return bitmap?.asImageBitmap()
     }
 
     private fun hash(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }

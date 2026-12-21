@@ -2,11 +2,12 @@ package com.minimal.launcher.ui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
 import com.minimal.launcher.home.HomeItem
 import com.minimal.launcher.home.HomeStore
 import com.minimal.launcher.home.Loc
@@ -25,12 +26,17 @@ class DragState {
     val active: Boolean get() = item != null
 }
 
-/** Bildschirmpositionen der Raster, des Docks und der Entfernen-Zone. */
+/**
+ * Wo Raster, Dock und Entfernen-Zone liegen. Gemerkt werden nur die Layout-Koordinaten; gerechnet wird
+ * erst beim Ziehen. So kostet das Wischen zwischen den Seiten nichts (vorher: neue Position in jedem Bild).
+ */
 class HomeGeometry {
-    val pageGrids = mutableStateMapOf<Int, Rect>()
-    var dock by mutableStateOf<Rect?>(null)
-    var removeZone by mutableStateOf<Rect?>(null)
+    val pageGrids = HashMap<Int, LayoutCoordinates>()
+    var dock: LayoutCoordinates? = null
+    var removeZone: LayoutCoordinates? = null
 }
+
+private fun LayoutCoordinates?.rect(): Rect? = this?.takeIf { it.isAttached }?.boundsInRoot()
 
 class DragController(
     val state: DragState,
@@ -56,8 +62,9 @@ class DragController(
     }
 
     fun move(position: Offset) {
+        if (!state.active) return
         state.position = position
-        state.overRemove = geometry.removeZone?.contains(position) == true
+        state.overRemove = geometry.removeZone.rect()?.contains(position) == true
         state.target = if (state.overRemove) null else hitTest(position)
     }
 
@@ -98,13 +105,13 @@ class DragController(
 
     private fun hitTest(pos: Offset): Loc? {
         val g = HomeStore.grid
-        geometry.dock?.let { r ->
+        geometry.dock.rect()?.let { r ->
             if (g.dockSize > 0 && r.contains(pos)) {
                 return Loc.Dock(((pos.x - r.left) / (r.width / g.dockSize)).toInt().coerceIn(0, g.dockSize - 1))
             }
         }
         val page = currentHomePage()
-        val r = geometry.pageGrids[page] ?: return null
+        val r = geometry.pageGrids[page].rect() ?: return null
         if (page < 0 || !r.contains(pos)) return null
         val x = ((pos.x - r.left) / (r.width / g.columns)).toInt().coerceIn(0, g.columns - 1)
         val y = ((pos.y - r.top) / (r.height / g.rows)).toInt().coerceIn(0, g.rows - 1)

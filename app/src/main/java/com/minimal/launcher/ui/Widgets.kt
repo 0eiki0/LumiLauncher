@@ -152,24 +152,33 @@ fun WidgetPickerSheet(
 ) {
     val context = LocalContext.current
     val pm = context.packageManager
-    val providers = remember {
-        controller.providers()
-            .map { it to runCatching { pm.getApplicationLabel(pm.getApplicationInfo(it.provider.packageName, 0)).toString() }.getOrDefault("") }
-            .sortedWith(compareBy({ it.second.lowercase() }, { it.first.loadLabel(pm).lowercase() }))
+    // Die Namen aller Widgets zu lesen dauert, darum im Hintergrund und jeden nur einmal
+    val providers by produceState(emptyList<WidgetOption>()) {
+        value = withContext(Dispatchers.IO) {
+            controller.providers()
+                .map {
+                    val app = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(it.provider.packageName, 0)).toString() }.getOrDefault("")
+                    WidgetOption(it, app, runCatching { it.loadLabel(pm) }.getOrNull().orEmpty())
+                }
+                .sortedWith(compareBy({ it.app.lowercase() }, { it.label.lowercase() }))
+        }
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Text("Widget hinzufügen", fontSize = 22.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
         LazyColumn(Modifier.heightIn(max = 640.dp)) {
-            items(providers, key = { it.first.provider.flattenToString() + it.first.profile.hashCode() }) { (info, appName) ->
-                WidgetProviderRow(info, appName) { onPick(info) }
+            items(providers, key = { it.info.provider.flattenToString() + it.info.profile.hashCode() }) { option ->
+                WidgetProviderRow(option) { onPick(option.info) }
             }
             item { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
         }
     }
 }
 
+private class WidgetOption(val info: AppWidgetProviderInfo, val app: String, val label: String)
+
 @Composable
-private fun WidgetProviderRow(info: AppWidgetProviderInfo, appName: String, onClick: () -> Unit) {
+private fun WidgetProviderRow(option: WidgetOption, onClick: () -> Unit) {
+    val info = option.info
     val context = LocalContext.current
     val density = context.resources.displayMetrics.densityDpi
     val preview by produceState<ImageBitmap?>(null, info) {
@@ -194,9 +203,9 @@ private fun WidgetProviderRow(info: AppWidgetProviderInfo, appName: String, onCl
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(info.loadLabel(context.packageManager), fontWeight = FontWeight.Medium)
+            Text(option.label, fontWeight = FontWeight.Medium)
             val size = if (info.targetCellWidth > 0) " · ${info.targetCellWidth}×${info.targetCellHeight}" else ""
-            Text(appName + size, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(option.app + size, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -17,6 +17,9 @@ object Http {
                 setRequestProperty("User-Agent", USER_AGENT)
                 setRequestProperty("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml, application/json, */*")
             }
+            // Nach Erfolg nicht trennen: Android hält die Verbindung kurz offen, und weitere Abrufe beim selben
+            // Server (z. B. Titelbilder) sparen sich den Aufbau.
+            var ok = false
             try {
                 val code = conn.responseCode
                 if (code in 300..399) {
@@ -27,9 +30,9 @@ object Http {
                     }
                 }
                 if (code !in 200..299) throw IOException("HTTP $code")
-                return conn.inputStream.use { it.readBytes() }
+                return conn.inputStream.use { it.readBytes() }.also { ok = true }
             } finally {
-                conn.disconnect()
+                if (!ok) conn.disconnect()
             }
         }
         throw IOException("Zu viele Weiterleitungen")

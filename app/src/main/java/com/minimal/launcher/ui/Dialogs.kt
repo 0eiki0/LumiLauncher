@@ -1,5 +1,6 @@
 package com.minimal.launcher.ui
 
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -28,6 +29,9 @@ import com.minimal.launcher.apps.AppRepository
 /** Dialoge, die aus beliebigen Menüs heraus geöffnet werden. */
 object Dialogs {
     var rename by mutableStateOf<AppEntry?>(null)
+
+    /** Zählt hoch, wenn offene Menüs schließen sollen (Home gedrückt oder Launcher verlassen). */
+    var closeMenus by mutableIntStateOf(0)
 }
 
 @Composable

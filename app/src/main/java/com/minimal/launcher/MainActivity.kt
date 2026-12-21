@@ -1,5 +1,6 @@
 package com.minimal.launcher
 
+import com.minimal.launcher.notifications.Badges
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -38,11 +39,13 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         widgets.startListening()
+        Badges.setHomeVisible(true)
     }
 
     override fun onStop() {
         super.onStop()
         homeTracker.onStop()
+        Badges.setHomeVisible(false)
         widgets.stopListening()
     }
 
@@ -51,7 +54,7 @@ class MainActivity : ComponentActivity() {
         homeTracker.onResume()
         WeatherRepository.refresh()
         // News lädt sonst erst, wenn man die Seite öffnet. Vorab nur im WLAN und ohne Energiesparmodus.
-        if (Prefs.newsEnabled && Power.cheapToPrefetch(this)) NewsRepository.refresh()
+        if (Prefs.newsEnabled && NewsRepository.isStale() && Power.cheapToPrefetch(this)) NewsRepository.refresh()
         Updater.onHomeVisible()
     }
 

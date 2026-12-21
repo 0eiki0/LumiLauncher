@@ -1,5 +1,9 @@
 package com.minimal.launcher.news
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CoroutineScope
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
@@ -18,8 +22,9 @@ import com.minimal.launcher.Prefs
  * Ohne passenden Browser öffnet sich der Beitrag ganz normal.
  */
 object ArticleViewer {
-    private var session: CustomTabsSession? = null
-    private var connection: CustomTabsServiceConnection? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile private var session: CustomTabsSession? = null
+    @Volatile private var connection: CustomTabsServiceConnection? = null
     private lateinit var app: Context
 
     fun init(context: Context) { app = context.applicationContext }
@@ -37,9 +42,14 @@ object ArticleViewer {
         val pkg = CustomTabsClient.getPackageName(app, null) ?: return
         val conn = object : CustomTabsServiceConnection() {
             override fun onCustomTabsServiceConnected(name: ComponentName, c: CustomTabsClient) {
-                runCatching {
-                    c.warmup(0)
-                    session = c.newSession(null)
+                val self = this
+                // Beide Aufrufe warten auf den Browser, darum nicht auf dem Hauptthread
+                scope.launch {
+                    runCatching {
+                        c.warmup(0)
+                        val new = c.newSession(null)
+                        if (connection === self) session = new
+                    }
                 }
             }
 

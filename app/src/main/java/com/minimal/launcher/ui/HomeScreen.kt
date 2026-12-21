@@ -1,5 +1,8 @@
 package com.minimal.launcher.ui
 
+import com.minimal.launcher.vpn.VpnInfo
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.State
 import android.content.Intent
 import android.provider.AlarmClock
 import android.provider.CalendarContract
@@ -54,9 +57,7 @@ import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -124,6 +125,8 @@ fun HomePage(
     widgets: WidgetController,
     editMode: Boolean,
     bottomPadding: Dp,
+    /** Ob der Kopfbereich gerade ruhig zu sehen ist; sonst pausiert die VPN-Anzeige. */
+    headerActive: () -> Boolean,
     onEditDone: () -> Unit,
     onOpenDrawer: () -> Unit,
     onLongPressEmpty: () -> Unit,
@@ -147,17 +150,18 @@ fun HomePage(
             apps = apps,
             drag = drag,
             geometry = geometry,
+            cw = maxWidth / g.columns,
+            ch = cellH,
             onOpenFolder = onOpenFolder,
-            modifier = Modifier.fillMaxSize(),
         )
         if (pageIndex == 0 && g.headerRows > 0) {
-            HeaderArea(height = cellH * g.headerRows, widgets = widgets, editMode = editMode, onEditDone = onEditDone)
+            HeaderArea(height = cellH * g.headerRows, widgets = widgets, editMode = editMode, active = headerActive, onEditDone = onEditDone)
         }
     }
 }
 
 @Composable
-private fun HeaderArea(height: Dp, widgets: WidgetController, editMode: Boolean, onEditDone: () -> Unit) {
+private fun HeaderArea(height: Dp, widgets: WidgetController, editMode: Boolean, active: () -> Boolean, onEditDone: () -> Unit) {
     val scroll = rememberScrollState()
     val compact = height < 190.dp
     Column(
@@ -174,7 +178,7 @@ private fun HeaderArea(height: Dp, widgets: WidgetController, editMode: Boolean,
                 TextButton(onClick = onEditDone) { Text("Fertig") }
             }
         }
-        HeaderInfo(compact = compact, tall = height > 250.dp)
+        HeaderInfo(compact = compact, tall = height > 250.dp, active = active)
         WidgetArea(controller = widgets, editMode = editMode)
     }
 }
@@ -191,19 +195,14 @@ private fun CellGrid(
     apps: Map<String, AppEntry>,
     drag: DragController,
     geometry: HomeGeometry,
+    cw: Dp,
+    ch: Dp,
     onOpenFolder: (String) -> Unit,
-    modifier: Modifier,
 ) {
-    val g = HomeStore.grid
-    BoxWithConstraints(modifier.onGloballyPositioned { geometry.pageGrids[pageIndex] = it.boundsInRoot() }) {
-        val cw = maxWidth / g.columns
-        val ch = maxHeight / g.rows
+    Box(Modifier.fillMaxSize().onPlaced { geometry.pageGrids[pageIndex] = it }) {
         val labels = Prefs.showLabels
         val icon = iconSizeFor(cw, ch, labels)
-        val target = drag.state.target
-        if (target is Loc.Page && target.page == pageIndex) {
-            DropHighlight(Modifier.offset(cw * target.x, ch * target.y).size(cw, ch))
-        }
+        PageDropTarget(drag.state, pageIndex, cw, ch)
         items.forEach { pl ->
             val l = pl.loc as Loc.Page
             key(pl.item.id, l) {
@@ -232,9 +231,8 @@ fun Dock(
         val cw = maxWidth / g.dockSize
         val icon = minOf(Prefs.iconSizeDp.dp, cw - 14.dp)
         val ch = icon + 20.dp
-        Box(Modifier.fillMaxWidth().height(ch).onGloballyPositioned { geometry.dock = it.boundsInRoot() }) {
-            val target = drag.state.target
-            if (target is Loc.Dock) DropHighlight(Modifier.offset(cw * target.x, 0.dp).size(cw, ch))
+        Box(Modifier.fillMaxWidth().height(ch).onPlaced { geometry.dock = it }) {
+            DockDropTarget(drag.state, cw, ch)
             items.forEach { pl ->
                 val l = pl.loc as Loc.Dock
                 key(pl.item.id, l) {
@@ -248,8 +246,9 @@ fun Dock(
 }
 
 @Composable
-fun PageIndicator(count: Int, current: Int) {
+fun PageIndicator(count: Int, currentPage: () -> Int) {
     if (count <= 1) return
+    val current = currentPage()
     Row(
         Modifier.fillMaxWidth().padding(bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
@@ -261,6 +260,21 @@ fun PageIndicator(count: Int, current: Int) {
             )
         }
     }
+}
+
+// Eigene Funktionen, damit beim Ziehen nur die Markierung neu gezeichnet wird und nicht das ganze Raster.
+@Composable
+private fun PageDropTarget(state: DragState, pageIndex: Int, cw: Dp, ch: Dp) {
+    val target = state.target
+    if (target is Loc.Page && target.page == pageIndex) {
+        DropHighlight(Modifier.offset(cw * target.x, ch * target.y).size(cw, ch))
+    }
+}
+
+@Composable
+private fun DockDropTarget(state: DragState, cw: Dp, ch: Dp) {
+    val target = state.target
+    if (target is Loc.Dock) DropHighlight(Modifier.offset(cw * target.x, 0.dp).size(cw, ch))
 }
 
 @Composable
@@ -289,12 +303,12 @@ private fun HomeItemView(
     var menuOpen by remember { mutableStateOf(false) }
     val anchor = remember { MenuAnchor() }
     val current by rememberUpdatedState(placed)
-    val isDragged = drag.state.active && drag.state.from == placed.loc
     val iconPx = with(density) { iconSize.toPx() }
 
     Column(
         Modifier
-            .graphicsLayer { alpha = if (isDragged) 0.25f else 1f }
+            // Zustand erst beim Zeichnen lesen, damit der Start des Ziehens nicht alle Icons neu aufbaut
+            .graphicsLayer { alpha = if (drag.state.active && drag.state.from == placed.loc) 0.25f else 1f }
             .onPlaced { c ->
                 anchor.update(c)
                 if (item is FolderItem) FolderAnchors.anchors[item.id] = anchor
@@ -317,14 +331,15 @@ private fun HomeItemView(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         when (item) {
-            is AppItem -> BadgedIcon(Badges.countFor(app), iconSize, colorFrom = app) {
+            is AppItem -> BadgedIcon(rememberBadgeCount(app), iconSize, colorFrom = app) {
                 Image(app!!.icon, contentDescription = app.label, modifier = Modifier.size(iconSize))
             }
-            is FolderItem -> BadgedIcon(
-                item.apps.sumOf { Badges.countFor(apps[it]) }, iconSize,
-                colorFrom = item.apps.firstNotNullOfOrNull { k -> apps[k]?.takeIf { Badges.countFor(it) > 0 } },
-            ) {
-                FolderIcon(item, apps, iconSize)
+            is FolderItem -> {
+                val count by remember(item, apps) { derivedStateOf { item.apps.sumOf { Badges.countFor(apps[it]) } } }
+                val colorFrom by remember(item, apps) {
+                    derivedStateOf { item.apps.firstNotNullOfOrNull { k -> apps[k]?.takeIf { Badges.countFor(it) > 0 } } }
+                }
+                BadgedIcon(count, iconSize, colorFrom = colorFrom) { FolderIcon(item, apps, iconSize) }
             }
         }
         if (showLabel) {
@@ -390,12 +405,12 @@ fun FolderIcon(folder: FolderItem, apps: Map<String, AppEntry>, size: Dp) {
  * einstellbar), die Uhr dazwischen. Ohne VPN-Anzeige steht die Uhr auf der freien Seite.
  */
 @Composable
-private fun HeaderInfo(compact: Boolean, tall: Boolean) {
+private fun HeaderInfo(compact: Boolean, tall: Boolean, active: () -> Boolean) {
     val weather = Prefs.weatherEnabled
     val vpn = Prefs.vpnEnabled
     val clock = Prefs.showClock
     val weatherLeft = Prefs.weatherLeft
-    val vpnInfo = if (vpn) rememberVpnInfo() else null
+    val vpnInfo = if (vpn) rememberVpnInfo(active) else null
     if (weather) {
         // Bleibt der Homescreen lange offen, trotzdem im eingestellten Takt aktualisieren.
         val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -415,7 +430,7 @@ private fun HeaderInfo(compact: Boolean, tall: Boolean) {
         WeatherWidget(compact = !full, forecast = false, alignEnd = alignEnd)
 
     @Composable
-    fun Vpn(alignEnd: Boolean) = VpnWidget(vpnInfo, compact = compact, alignEnd = alignEnd, scale = vpnScale)
+    fun Vpn(alignEnd: Boolean) = VpnSlot(vpnInfo, compact = compact, alignEnd = alignEnd, scale = vpnScale)
 
     if (compact) {
         // Eine Zeile: [links] [Uhr] [rechts]
@@ -452,6 +467,11 @@ private fun HeaderInfo(compact: Boolean, tall: Boolean) {
         if (weather && tall && Prefs.showForecast) WeatherForecast()
     }
 }
+
+/** Liest den VPN-Stand erst hier, damit jede Messung nur diese Anzeige erneuert und nicht Uhr und Wetter mit. */
+@Composable
+private fun VpnSlot(info: State<VpnInfo?>?, compact: Boolean, alignEnd: Boolean, scale: Float) =
+    VpnWidget(info?.value, compact = compact, alignEnd = alignEnd, scale = scale)
 
 @Composable
 private fun ClockHeader(compact: Boolean, align: Alignment.Horizontal = Alignment.Start, small: Boolean = false) {

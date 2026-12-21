@@ -19,6 +19,18 @@ object Badges {
     var connected by mutableStateOf(false)
         internal set
 
+    /** Homescreen zu sehen? Nur dann lohnt es sich, die Zahlen zu erneuern. Nur vom Hauptthread. */
+    internal var homeVisible = false
+        private set
+
+    /** Vom [BadgeService] gesetzt, solange er verbunden ist. */
+    internal var onHomeVisible: (() -> Unit)? = null
+
+    fun setHomeVisible(visible: Boolean) {
+        homeVisible = visible
+        if (visible) onHomeVisible?.invoke()
+    }
+
     fun countFor(app: AppEntry?): Int =
         app?.let { counts["${it.packageName}#${it.key.substringAfterLast('#')}"] } ?: 0
 

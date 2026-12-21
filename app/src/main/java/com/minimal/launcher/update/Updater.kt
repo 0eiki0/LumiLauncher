@@ -282,8 +282,8 @@ object Updater {
         if (archive.packageName != app.packageName && !moving) throw IOException("Falsche App in der APK (${archive.packageName})")
         val own = pm.getPackageInfo(app.packageName, flags)
         if (archive.longVersionCode <= own.longVersionCode) throw IOException("Die APK ist nicht neuer als die installierte Version")
-        val ownCerts = own.signingInfo?.apkContentsSigners?.map { it.toByteArray().contentHashCode() }?.toSet()
-        val newCerts = archive.signingInfo?.apkContentsSigners?.map { it.toByteArray().contentHashCode() }?.toSet()
+        val ownCerts = own.signingInfo?.apkContentsSigners?.toSet()
+        val newCerts = archive.signingInfo?.apkContentsSigners?.toSet()
         if (ownCerts.isNullOrEmpty() || ownCerts != newCerts) {
             throw IOException("Die APK ist mit einem anderen Schlüssel signiert")
         }

@@ -1,5 +1,10 @@
 package com.minimal.launcher.ui
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import java.util.function.Consumer
 import android.app.Activity
 import android.os.Build
 import android.view.WindowManager
@@ -11,7 +16,15 @@ import androidx.compose.ui.platform.LocalContext
 @Composable
 fun blurSupported(): Boolean {
     val context = LocalContext.current
-    return remember { isBlurSupported(context) }
+    var supported by remember { mutableStateOf(isBlurSupported(context)) }
+    // Ändert sich im Betrieb, z. B. wenn der Energiesparmodus an- oder ausgeht
+    DisposableEffect(context) {
+        val wm = context.getSystemService(WindowManager::class.java)
+        val listener = Consumer<Boolean> { supported = it }
+        runCatching { wm?.addCrossWindowBlurEnabledListener(context.mainExecutor, listener) }
+        onDispose { runCatching { wm?.removeCrossWindowBlurEnabledListener(listener) } }
+    }
+    return supported
 }
 
 fun isBlurSupported(context: android.content.Context): Boolean =

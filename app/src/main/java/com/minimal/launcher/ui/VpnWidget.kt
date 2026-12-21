@@ -1,5 +1,9 @@
 package com.minimal.launcher.ui
 
+import androidx.compose.runtime.State
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
@@ -42,16 +46,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** Liest den VPN-Status alle 2 Sekunden, solange der Homescreen sichtbar ist. */
+/**
+ * Liest den VPN-Status im eingestellten Takt, solange der Homescreen sichtbar ist und [active] zutrifft
+ * (nicht beim Wischen, auf anderen Seiten oder hinter dem App-Drawer).
+ */
 @Composable
-fun rememberVpnInfo(): VpnInfo? {
+fun rememberVpnInfo(active: () -> Boolean = { true }): State<VpnInfo?> {
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val meter = remember { RateMeter() }
-    val info by produceState<VpnInfo?>(null, lifecycle) {
+    val isActive by rememberUpdatedState(active)
+    return produceState<VpnInfo?>(null, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
+                snapshotFlow { isActive() }.first { it }
                 val info = withContext(Dispatchers.IO) { meter.apply(VpnStatus.read(context)) }
+                snapshotFlow { isActive() }.first { it }
                 value = info
                 // Bei stehender Verbindung im eingestellten Takt, sonst und im Energiesparmodus höchstens alle 5 s
                 val connected = info.state == VpnState.PROTECTED || info.state == VpnState.PARTIAL
@@ -60,7 +70,6 @@ fun rememberVpnInfo(): VpnInfo? {
             }
         }
     }
-    return info
 }
 
 internal fun VpnState.color(): Color = when (this) {

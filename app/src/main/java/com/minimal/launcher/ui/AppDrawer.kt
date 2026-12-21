@@ -53,8 +53,11 @@ fun AppDrawer(apps: List<AppEntry>, drag: DragController, onClose: () -> Unit) {
     val connection = remember { SwipeConnection(threshold, onUp = {}, onDown = { close() }) }
     val hidden = Prefs.hiddenApps
     val q = query.trim()
-    val visible = apps.filter {
-        it.key !in hidden && (q.isEmpty() || it.label.contains(q, ignoreCase = true) || it.originalLabel.contains(q, ignoreCase = true))
+    val visible = remember(apps, hidden, q) {
+        val hiddenSet = hidden.toSet()
+        apps.filter {
+            it.key !in hiddenSet && (q.isEmpty() || it.label.contains(q, ignoreCase = true) || it.originalLabel.contains(q, ignoreCase = true))
+        }
     }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
@@ -75,7 +78,16 @@ fun AppDrawer(apps: List<AppEntry>, drag: DragController, onClose: () -> Unit) {
             Modifier
                 .fillMaxWidth()
                 .padding(vertical = 12.dp)
-                .pointerInput(Unit) { detectVerticalDragGestures { _, dy -> if (dy > 12) close() } },
+                .pointerInput(Unit) {
+                    // Strecke aufsummieren: ein einzelnes Ereignis ist bei 120 Hz oft nur wenige Pixel lang
+                    val closeAfter = 24.dp.toPx()
+                    var pulled = 0f
+                    detectVerticalDragGestures(onDragStart = { pulled = 0f }) { _, dy ->
+                        val before = pulled
+                        pulled += dy
+                        if (before <= closeAfter && pulled > closeAfter) close()
+                    }
+                },
             contentAlignment = Alignment.Center,
         ) {
             Box(Modifier.size(36.dp, 4.dp).background(Color.White.copy(alpha = 0.4f), CircleShape))
