@@ -2,9 +2,12 @@ name: Release-APK bauen
 
 # Baut bei jedem veröffentlichten Release die APK und hängt sie an das Release an.
 # Die App sucht genau diese APK für ihre automatischen Updates.
+# Bei einem Push auf main wird nur gebaut und getestet (nichts veröffentlicht).
 on:
   release:
     types: [published]
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       tag:
@@ -20,27 +23,38 @@ jobs:
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ env.TAG || github.sha }}
 
       - name: Tag prüfen
+        if: env.TAG != ''
         run: |
           if ! [[ "$TAG" =~ ^v?[0-9]+(\.[0-9]+){0,2}$ ]]; then
             echo "::error::Der Tag '$TAG' ist keine Versionsnummer. Bitte Tags wie v1.2.0 verwenden."
             exit 1
           fi
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
           cache: gradle
 
       - uses: android-actions/setup-android@v3
+        with:
+          # Ältere sdkmanager-Versionen kennen Unterversionen wie android-37.2 nicht.
+          cmdline-tools-version: "13114758"
+          log-accepted-android-sdk-licenses: false
 
       - name: Android-SDK-Pakete installieren
-        run: sdkmanager "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
+        run: |
+          if ! out=$(yes | sdkmanager "platforms;android-37.2" "build-tools;37.0.0" 2>&1); then
+            echo "$out" | tail -30
+            echo "::error title=SDK-Installation fehlgeschlagen::$(echo "$out" | grep -iE 'error|warning|failed' | tail -5 | sed ':a;N;$!ba;s/\n/%0A/g')"
+            exit 1
+          fi
+          test -d "$ANDROID_HOME/platforms/android-37.2" || { echo "::error::platforms;android-37.2 wurde nicht installiert"; exit 1; }
 
       - name: Signaturschlüssel einrichten
         env:
@@ -58,14 +72,25 @@ jobs:
           LUMI_KEYSTORE_PASSWORD: ${{ secrets.LUMI_KEYSTORE_PASSWORD }}
           LUMI_KEY_ALIAS: ${{ secrets.LUMI_KEY_ALIAS }}
           LUMI_KEY_PASSWORD: ${{ secrets.LUMI_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease "-Plumi.version=$TAG"
+        run: |
+          set -o pipefail
+          if ! ./gradlew --no-daemon testDebugUnitTest assembleRelease ${TAG:+"-Plumi.version=$TAG"} 2>&1 | tee build.log; then
+            msg=$(grep -E "^e: |What went wrong|FAILED|> " -A2 build.log | head -25 | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=Build fehlgeschlagen::$msg"
+            exit 1
+          fi
 
       - name: APK an das Release hängen
+        if: env.TAG != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk "LumiLauncher-$TAG.apk"
           gh release upload "$TAG" "LumiLauncher-$TAG.apk" --clobber
+
+      - name: Fehler melden
+        if: failure()
+        run: echo "::error title=Release-Build fehlgeschlagen::Ein Schritt ist fehlgeschlagen. Details im Log dieses Laufs."
 
       - name: Schlüssel entfernen
         if: always()
