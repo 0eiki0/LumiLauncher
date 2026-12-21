@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 class MainActivity : ComponentActivity() {
     private lateinit var widgets: WidgetController
     private val homePressed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val homeTracker = HomeIntentTracker()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -41,11 +42,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        homeTracker.onStop()
         widgets.stopListening()
     }
 
     override fun onResume() {
         super.onResume()
+        homeTracker.onResume()
         WeatherRepository.refresh()
         if (Prefs.newsEnabled) NewsRepository.refresh()
         Updater.onHomeVisible()
@@ -54,7 +57,8 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
-            homePressed.tryEmit(Unit)
+            // Nur wenn der Homescreen schon zu sehen war. Aus einer App zurück bleibt man auf der Seite.
+            if (homeTracker.onHomeIntent()) homePressed.tryEmit(Unit)
         }
     }
 
