@@ -115,4 +115,15 @@ class HomeLayoutTest {
         assertEquals(AppItem("a"), l.at(Loc.Page(0, 3, 3))?.item)
         assertEquals(AppItem("b"), l.at(Loc.Page(0, 0, 0))?.item)
     }
+
+    @Test
+    fun invisibleAppMakesRoomForDropFromDrawer() {
+        val g = Grid(4, 5, 4, 0)
+        val target = Loc.Page(0, 0, 0)
+        val l = HomeLayout(listOf(Placed(AppItem("weg"), target)))
+            .clearInvisible(target, null, g) { it != "weg" }
+            .dropNew(AppItem("neu"), target) { "f" }
+        assertEquals(AppItem("neu"), l.at(target)?.item)
+        assertEquals(AppItem("weg"), l.at(Loc.Page(0, 1, 0))?.item)
+    }
 }

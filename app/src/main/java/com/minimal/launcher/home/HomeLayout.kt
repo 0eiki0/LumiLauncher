@@ -75,6 +75,19 @@ data class HomeLayout(val items: List<Placed> = emptyList(), val pageCount: Int 
     fun removeAt(loc: Loc): HomeLayout = copy(items = items.filterNot { it.loc == loc })
 
     /**
+     * Macht [loc] frei, wenn dort eine App liegt, die gerade nicht angezeigt wird (deinstalliert, umbenannte
+     * Aktivität, pausiertes Arbeitsprofil). Für den Nutzer ist die Zelle leer, also darf beim Ablegen kein Ordner
+     * entstehen. Der Eintrag zieht nach [from] um, sonst in die nächste freie Zelle.
+     */
+    fun clearInvisible(loc: Loc, from: Loc?, grid: Grid, isVisible: (String) -> Boolean): HomeLayout {
+        val there = at(loc) ?: return this
+        if (loc == from || (there.item as? AppItem)?.let { isVisible(it.key) } != false) return this
+        if (from == null) return copy(items = items - there).withPlaced(there.copy(loc = firstFree(grid)))
+        // Mit dem gezogenen Element tauschen
+        return copy(items = items.map { if (it.loc == loc) it.copy(loc = from) else if (it.loc == from) it.copy(loc = loc) else it })
+    }
+
+    /**
      * Verschiebt das Element von [from] nach [to]:
      * leere Zelle -> verschieben, App auf App -> neuer Ordner, App auf Ordner -> hinzufügen, sonst tauschen.
      */

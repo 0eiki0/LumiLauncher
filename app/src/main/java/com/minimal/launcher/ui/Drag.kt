@@ -1,5 +1,6 @@
 package com.minimal.launcher.ui
 
+import com.minimal.launcher.apps.AppRepository
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -76,14 +77,19 @@ class DragController(
         val external = state.external
         clear()
         if (external) {
-            if (item != null && target != null && !remove) HomeStore.update { it.dropNew(item, target, HomeStore::newFolderId) }
+            if (item != null && target != null && !remove) HomeStore.update {
+                it.clearInvisible(target, null, HomeStore.grid, ::isVisible).dropNew(item, target, HomeStore::newFolderId)
+            }
             onExternalDragFinished()
             return
         }
         if (from == null) return
         when {
             remove -> HomeStore.update { it.removeAt(from) }
-            target != null -> HomeStore.update { it.move(from, target, HomeStore::newFolderId) }
+            target != null -> HomeStore.update {
+                val cleared = it.clearInvisible(target, from, HomeStore.grid, ::isVisible)
+                if (cleared !== it) cleared else it.move(from, target, HomeStore::newFolderId)
+            }
             else -> HomeStore.update { it } // nur leere Seiten aufräumen
         }
     }
@@ -94,6 +100,8 @@ class DragController(
         clear()
         if (external) onExternalDragFinished() else HomeStore.update { it }
     }
+
+    private fun isVisible(key: String) = AppRepository.apps.value.any { it.key == key }
 
     private fun clear() {
         state.item = null

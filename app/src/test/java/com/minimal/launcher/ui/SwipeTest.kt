@@ -145,4 +145,42 @@ class SwipeTest {
         compose.onNodeWithText("Apps durchsuchen").assertDoesNotExist()
         compose.mainClock.autoAdvance = true
     }
+
+    /** Zieht das Icon in die Zelle ([x], [y]) der aktuellen Seite. */
+    private fun dragToCell(name: String, fromX: Int, fromY: Int, x: Int, y: Int) {
+        val from = compose.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot.center
+        val dock = compose.onNodeWithContentDescription("Dock").fetchSemanticsNode().boundsInRoot.center
+        val cw = compose.onRoot().fetchSemanticsNode().boundsInRoot.width / 4f
+        val ch = dock.y * 0.165f
+        val to = from + Offset(cw * 0.97f * (x - fromX), ch * (y - fromY))
+        compose.onRoot().performTouchInput {
+            down(from); advanceEventTime(900); move()
+            repeat(20) { i -> moveTo(from + (to - from) * ((i + 1) / 20f)); advanceEventTime(16) }
+            up()
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun movingRepeatedlyToFreeCellsNeverCreatesAFolder() {
+        start(news = true)
+        var x = 0; var y = 3
+        for ((nx, ny) in listOf(1 to 3, 2 to 4, 0 to 4, 3 to 2, 0 to 3)) {
+            dragToCell("Eins", x, y, nx, ny)
+            assertEquals(AppItem(pages[0].key), HomeStore.layout.at(Loc.Page(0, nx, ny))?.item)
+            x = nx; y = ny
+        }
+    }
+
+    @Test
+    fun invisibleMissingAppDoesNotCreateAFolder() {
+        start(news = true)
+        val missing = AppItem("weg.app/.Main#0")
+        HomeStore.update { it.withPlaced(Placed(missing, Loc.Page(0, 1, 3))) }
+        compose.waitForIdle()
+        dragToCell("Eins", 0, 3, 1, 3)
+        assertEquals(AppItem(pages[0].key), HomeStore.layout.at(Loc.Page(0, 1, 3))?.item)
+        // Der Eintrag bleibt erhalten (die App kann z. B. nur pausiert sein), aber woanders
+        assertEquals(missing, HomeStore.layout.at(Loc.Page(0, 0, 3))?.item)
+    }
 }
