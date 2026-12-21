@@ -53,9 +53,10 @@ fun rememberVpnInfo(): VpnInfo? {
             while (true) {
                 val info = withContext(Dispatchers.IO) { meter.apply(VpnStatus.read(context)) }
                 value = info
-                // Datenrate nur bei stehender Verbindung im 2-s-Takt, sonst und im Energiesparmodus seltener
+                // Bei stehender Verbindung im eingestellten Takt, sonst und im Energiesparmodus höchstens alle 5 s
                 val connected = info.state == VpnState.PROTECTED || info.state == VpnState.PARTIAL
-                delay(if (connected && !com.minimal.launcher.Power.saving(context)) 2_000 else 5_000)
+                val interval = com.minimal.launcher.Prefs.vpnIntervalSec * 1000L
+                delay(if (connected && !com.minimal.launcher.Power.saving(context)) interval else maxOf(interval, 5_000L))
             }
         }
     }

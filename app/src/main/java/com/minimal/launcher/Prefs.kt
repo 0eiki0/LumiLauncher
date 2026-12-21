@@ -58,6 +58,12 @@ object Prefs {
     /** VPN-Anzeige im Kopfbereich. */
     var vpnEnabled by boolPref("vpn_panel", true)
     var vpnScale by intPref("vpn_scale", 100)
+    /** Wie oft die VPN-Anzeige bei stehender Verbindung abfragt (Sekunden). */
+    var vpnIntervalSec by intPref("vpn_interval", 2)
+    /** Wetter neu laden, wenn es älter ist als … (Minuten). */
+    var weatherIntervalMin by intPref("weather_interval", 30)
+    /** Standort fürs Wetter neu bestimmen, wenn der letzte älter ist als … (Minuten, 0 = jedes Mal). */
+    var locationIntervalMin by intPref("location_interval", 30)
     var weatherUseLocation by boolPref("weather_loc", false)
     var weatherCity by stringPref("weather_city", "")
     var weatherLat by floatPref("weather_lat", Float.NaN)

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.minimal.launcher.ui.SettingsTheme
 import org.junit.Rule
@@ -47,5 +48,18 @@ class SettingsScreenTest {
         compose.waitForIdle()
         compose.onNodeWithText("Benachrichtigungen").assertExists()
         compose.onRoot().captureRoboImage("$out/s3_symbole.png")
+
+        // Wetter: Aktualisierung und Standort einstellbar
+        com.minimal.launcher.Prefs.weatherUseLocation = true
+        compose.onNodeWithContentDescription("Zurück").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Wetter").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Wetter aktualisieren alle").performScrollTo()
+        compose.onNodeWithText("1 h").performClick()
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(60, com.minimal.launcher.Prefs.weatherIntervalMin)
+        compose.onNodeWithText("Standort neu bestimmen").performScrollTo()
+        compose.onRoot().captureRoboImage("$out/s4_wetter.png")
     }
 }

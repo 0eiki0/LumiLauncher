@@ -37,8 +37,10 @@ object ArticleViewer {
         val pkg = CustomTabsClient.getPackageName(app, null) ?: return
         val conn = object : CustomTabsServiceConnection() {
             override fun onCustomTabsServiceConnected(name: ComponentName, c: CustomTabsClient) {
-                c.warmup(0)
-                session = c.newSession(null)
+                runCatching {
+                    c.warmup(0)
+                    session = c.newSession(null)
+                }
             }
 
             override fun onServiceDisconnected(name: ComponentName?) {
@@ -65,13 +67,17 @@ object ArticleViewer {
             openInBrowser(activity, uri)
             return
         }
+        runCatching { openSheet(activity, uri) }.onFailure { openInBrowser(activity, uri) }
+    }
+
+    private fun openSheet(activity: Activity, uri: Uri) {
         val height = (activity.resources.displayMetrics.heightPixels * 0.88f).toInt()
         val dark = CustomTabColorSchemeParams.Builder().setToolbarColor(0xFF1E1F24.toInt()).build()
         // Ohne fertige Verbindung geht es auch: das Fenster braucht nur den Start "mit Ergebnis".
         val builder = session?.let { CustomTabsIntent.Builder(it) } ?: CustomTabsIntent.Builder()
         val tab = builder
             .setInitialActivityHeightPx(height, CustomTabsIntent.ACTIVITY_HEIGHT_ADJUSTABLE)
-            .setToolbarCornerRadiusDp(24)
+            .setToolbarCornerRadiusDp(MAX_CORNER_DP) // mehr erlaubt Custom Tabs nicht (sonst Absturz)
             .setShowTitle(true)
             .setShareState(CustomTabsIntent.SHARE_STATE_ON)
             .setUrlBarHidingEnabled(true)
@@ -80,11 +86,9 @@ object ArticleViewer {
             .setDefaultColorSchemeParams(dark)
             .build()
         tab.intent.data = uri
-        runCatching {
-            // Für die Fenster-Ansicht verlangt Chrome einen Start "mit Ergebnis".
-            @Suppress("DEPRECATION")
-            activity.startActivityForResult(tab.intent, REQUEST_CODE)
-        }.onFailure { openInBrowser(activity, uri) }
+        // Für die Fenster-Ansicht verlangt Chrome einen Start "mit Ergebnis".
+        @Suppress("DEPRECATION")
+        activity.startActivityForResult(tab.intent, REQUEST_CODE)
     }
 
     private fun openInBrowser(context: Context, uri: Uri) {
@@ -92,4 +96,5 @@ object ArticleViewer {
     }
 
     const val REQUEST_CODE = 4711
+    internal const val MAX_CORNER_DP = 16
 }

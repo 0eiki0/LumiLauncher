@@ -62,11 +62,11 @@ object WeatherRepository {
     /** Nur für Tests. */
     internal fun setStateForTest(state: WeatherState) { _state.value = state }
 
-    private const val MAX_AGE_MS = 30 * 60 * 1000L
+    private val maxAgeMs get() = Prefs.weatherIntervalMin * 60_000L
     /** Nach einem Fehler (z. B. kein Netz) nicht bei jedem Zurückkehren zum Homescreen erneut versuchen. */
     private const val RETRY_AFTER_ERROR_MS = 10 * 60 * 1000L
-    /** Ein Standort, der jünger ist, reicht fürs Wetter (spart eine neue Ortung). */
-    private const val LOCATION_MAX_AGE_MS = 30 * 60 * 1000L
+    /** Ein Standort, der jünger ist, reicht fürs Wetter (spart eine neue Ortung). Einstellbar. */
+    private val locationMaxAgeMs get() = Prefs.locationIntervalMin * 60_000L
     @Volatile private var lastAttempt = 0L
 
     fun init(context: Context) {
@@ -88,7 +88,7 @@ object WeatherRepository {
         if (!Prefs.weatherEnabled) return@withLock
         val current = _state.value.weather
         val now0 = System.currentTimeMillis()
-        if (!force && current != null && now0 - current.fetchedAt < MAX_AGE_MS) return@withLock
+        if (!force && current != null && now0 - current.fetchedAt < maxAgeMs) return@withLock
         if (!force && _state.value.error != null && now0 - lastAttempt < RETRY_AFTER_ERROR_MS) return@withLock
         lastAttempt = now0
 
@@ -168,7 +168,7 @@ object WeatherRepository {
             .firstOrNull { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) } ?: return null
         // Ein aktueller Standort aus dem Speicher reicht – dann wird gar nicht neu geortet.
         val last = runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
-        if (last != null && System.currentTimeMillis() - last.time < LOCATION_MAX_AGE_MS) return last
+        if (last != null && System.currentTimeMillis() - last.time < locationMaxAgeMs) return last
         val request = android.location.LocationRequest.Builder(0)
             .setQuality(android.location.LocationRequest.QUALITY_LOW_POWER)
             .setDurationMillis(8_000)

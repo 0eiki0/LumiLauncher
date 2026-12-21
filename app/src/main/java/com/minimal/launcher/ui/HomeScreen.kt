@@ -34,6 +34,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +70,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.minimal.launcher.Prefs
+import com.minimal.launcher.weather.WeatherRepository
 import com.minimal.launcher.apps.AppEntry
 import com.minimal.launcher.apps.AppRepository
 import com.minimal.launcher.home.AppItem
@@ -394,6 +396,18 @@ private fun HeaderInfo(compact: Boolean, tall: Boolean) {
     val clock = Prefs.showClock
     val weatherLeft = Prefs.weatherLeft
     val vpnInfo = if (vpn) rememberVpnInfo() else null
+    if (weather) {
+        // Bleibt der Homescreen lange offen, trotzdem im eingestellten Takt aktualisieren.
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(lifecycle) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    delay(60_000)
+                    WeatherRepository.refresh()
+                }
+            }
+        }
+    }
     val vpnScale = Prefs.vpnScale / 100f
 
     @Composable

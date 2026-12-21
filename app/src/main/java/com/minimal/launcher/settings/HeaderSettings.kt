@@ -162,3 +162,53 @@ internal fun VpnAppearanceSettings() {
         modifier = Modifier.padding(bottom = 8.dp),
     )
 }
+
+/** Auswahl aus wenigen festen Werten, z. B. für Aktualisierungsintervalle. */
+@Composable
+internal fun IntervalChoice(title: String, hint: String?, options: List<Pair<Int, String>>, value: Int, onChange: (Int) -> Unit) {
+    Column(Modifier.padding(vertical = 10.dp)) {
+        Text(title)
+        Spacer(Modifier.height(8.dp))
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            options.forEachIndexed { i, (v, label) ->
+                SegmentedButton(
+                    selected = value == v,
+                    onClick = { onChange(v) },
+                    shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                ) { Text(label, maxLines = 1) }
+            }
+        }
+        if (hint != null) {
+            Spacer(Modifier.height(4.dp))
+            Hint(hint)
+        }
+    }
+}
+
+@Composable
+internal fun WeatherIntervalSettings() {
+    IntervalChoice(
+        "Wetter aktualisieren alle",
+        "Seltener spart Akku und Daten. Geladen wird nur, solange der Homescreen zu sehen ist.",
+        listOf(15 to "15 min", 30 to "30 min", 60 to "1 h", 180 to "3 h"),
+        Prefs.weatherIntervalMin,
+    ) { Prefs.weatherIntervalMin = it }
+    if (Prefs.weatherUseLocation) {
+        IntervalChoice(
+            "Standort neu bestimmen",
+            "Ist der letzte bekannte Standort jünger, wird er verwendet, ohne neu zu orten. Geortet wird stromsparend über Netz und WLAN.",
+            listOf(0 to "Immer", 30 to "30 min", 120 to "2 h", 360 to "6 h"),
+            Prefs.locationIntervalMin,
+        ) { Prefs.locationIntervalMin = it }
+    }
+}
+
+@Composable
+internal fun VpnIntervalSettings() {
+    IntervalChoice(
+        "Aktualisieren alle",
+        "Gilt bei verbundenem VPN, nur solange der Homescreen zu sehen ist. Ohne Verbindung und im Energiesparmodus höchstens alle 5 Sekunden.",
+        listOf(1 to "1 s", 2 to "2 s", 5 to "5 s", 10 to "10 s"),
+        Prefs.vpnIntervalSec,
+    ) { Prefs.vpnIntervalSec = it }
+}

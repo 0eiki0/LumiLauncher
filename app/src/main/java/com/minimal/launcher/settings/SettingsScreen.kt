@@ -462,6 +462,7 @@ private fun LazyListScope.weatherPage() {
     }
     item { Card("Ort") { WeatherLocationSettings(); Spacer(Modifier.height(8.dp)) } }
     item { Card("Darstellung") { WeatherAppearanceSettings() } }
+    item { Card("Aktualisierung") { WeatherIntervalSettings() } }
     item {
         Card("Anzeige") {
             SwitchRow("Vorhersage für die nächsten Tage", null, Prefs.showForecast) { Prefs.showForecast = it }
@@ -481,6 +482,7 @@ private fun LazyListScope.vpnPage() {
     }
     item { Card("Datenquelle") { VpnSourceSettings() } }
     if (Prefs.vpnEnabled) item { Card("Darstellung") { VpnAppearanceSettings() } }
+    if (Prefs.vpnEnabled) item { Card("Aktualisierung") { VpnIntervalSettings() } }
 }
 
 private fun LazyListScope.newsPage() {
