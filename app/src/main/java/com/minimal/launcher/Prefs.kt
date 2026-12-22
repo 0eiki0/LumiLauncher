@@ -119,12 +119,12 @@ object Prefs {
                 (0 until arr.length()).map {
                     val o = arr.getJSONObject(it)
                     Feed(o.getString("name"), o.getString("url"), o.optBoolean("enabled", true))
-                }
+                }.distinctBy { it.url } // doppelte Adressen brachten die News-Einstellungen zum Absturz
             }.getOrDefault(NewsRepository.DefaultFeeds)
         }
         set(value) {
             feedsJson = JSONArray().apply {
-                value.forEach { put(JSONObject().put("name", it.name).put("url", it.url).put("enabled", it.enabled)) }
+                value.distinctBy { it.url }.forEach { put(JSONObject().put("name", it.name).put("url", it.url).put("enabled", it.enabled)) }
             }.toString()
         }
 

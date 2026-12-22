@@ -14,6 +14,13 @@ import org.robolectric.annotation.Config
 class NewsRefreshTest {
     @After fun tearDown() { Prefs.feeds = NewsRepository.DefaultFeeds; NewsRepository.setStateForTest(NewsState()) }
 
+    /** Zweimal dieselbe Adresse ließ die Liste in den Einstellungen abstürzen (doppelter Schlüssel). */
+    @Test
+    fun sameFeedIsKeptOnlyOnce() {
+        Prefs.feeds = listOf(Feed("A", "https://a/feed"), Feed("B", "https://b/feed"), Feed("A2", "https://a/feed"))
+        assertEquals(listOf("A", "B"), Prefs.feeds.map { it.name })
+    }
+
     @Test
     fun offlineKeepsOldArticles() {
         Prefs.feeds = listOf(Feed("Test", "http://127.0.0.1:1/feed.xml")) // dort antwortet niemand

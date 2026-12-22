@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.currentStateAsState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -74,7 +75,6 @@ fun NewsScreen(isVisible: Boolean) {
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var onlyNew by rememberSaveable { mutableStateOf(Prefs.newsOnlyUnseen) }
     val listState = rememberLazyListState()
-    LaunchedEffect(isVisible) { if (isVisible) NewsRepository.refresh() }
     // Browser nur vorbereiten, solange die News-Seite zu sehen ist (und die App im Vordergrund)
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     androidx.compose.runtime.DisposableEffect(isVisible, lifecycle) {
@@ -91,10 +91,14 @@ fun NewsScreen(isVisible: Boolean) {
 
     val lifecycleState by lifecycle.currentStateAsState()
     val active = isVisible && lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+    // Auch beim Zurückkommen aus einer App, wenn die News-Seite noch offen ist
+    LaunchedEffect(active) { if (active) NewsRepository.refresh() }
 
     // Was beim Öffnen der Seite schon gesehen war. Fest für diesen Besuch, damit beim Lesen nichts verschwindet.
     var seenAtOpen by remember { mutableStateOf(NewsSeen.seen.keys) }
     val seenThisVisit = remember { mutableSetOf<String>() }
+    // Beendet Android den Launcher, während die Seite offen ist, bleibt Gesehenes trotzdem gesehen
+    LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { NewsSeen.markSeen(seenThisVisit.toList()) }
     LaunchedEffect(isVisible, Prefs.newsOnlyUnseen) {
         if (isVisible) {
             // Alles, was beim Ansehen auf dem Bildschirm auftaucht, gilt als gesehen.
@@ -111,8 +115,10 @@ fun NewsScreen(isVisible: Boolean) {
     }
 
     val sources = remember(state.articles) { state.articles.map { it.source }.distinct() }
-    val bySource = remember(state.articles, filter) {
-        if (filter == null) state.articles else state.articles.filter { it.source == filter }
+    // Eine inzwischen entfernte Quelle nicht weiter filtern: ohne ihren Knopf käme man aus der leeren Liste nicht heraus
+    val source = filter?.takeIf { it in sources }
+    val bySource = remember(state.articles, source) {
+        if (source == null) state.articles else state.articles.filter { it.source == source }
     }
     val unseen = remember(bySource, seenAtOpen) { bySource.filter { it.id !in seenAtOpen } }
     val newCount = unseen.size
@@ -154,7 +160,7 @@ fun NewsScreen(isVisible: Boolean) {
                         item { SourceChip("Alle", !onlyNew) { onlyNew = false } }
                         if (sources.size > 1) {
                             item { Box(Modifier.padding(horizontal = 2.dp).size(1.dp, 30.dp).background(Color.White.copy(alpha = 0.25f))) }
-                            items(sources) { src -> SourceChip(src, filter == src) { filter = if (filter == src) null else src } }
+                            items(sources) { src -> SourceChip(src, source == src) { filter = if (source == src) null else src } }
                         }
                     }
                 }

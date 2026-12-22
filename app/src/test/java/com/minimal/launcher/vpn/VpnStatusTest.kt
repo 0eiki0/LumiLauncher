@@ -43,6 +43,19 @@ class VpnStatusTest {
         assertNull(meter.apply(base.copy(rxTotal = 10, txTotal = 10)).rxRate)
     }
 
+    /** Nach Stunden in einer anderen App wäre die erste Rate nur der Durchschnitt über die ganze Zeit. */
+    @Test
+    fun noRateAfterLongPause() {
+        var now = 0L
+        val meter = RateMeter { now }
+        val base = VpnInfo(VpnInfo.Source.WARDEN, VpnState.PROTECTED, rxTotal = 1_000, txTotal = 100)
+        meter.apply(base)
+        now = 3_600_000
+        assertNull(meter.apply(base.copy(rxTotal = 900_000_000)).rxRate)
+        now += 1_000
+        assertEquals(5_000L, meter.apply(base.copy(rxTotal = 900_005_000)).rxRate)
+    }
+
     @Test
     fun formatsBytes() {
         assertEquals("640 B/s", formatBytes(640, true))

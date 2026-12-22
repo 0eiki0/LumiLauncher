@@ -71,6 +71,8 @@ fun rememberVpnInfo(active: () -> Boolean = { true }): State<VpnInfo?> {
                 val fast = connected && !com.minimal.launcher.Power.saving(context)
                 // Liegt das Handy nur offen da, seltener: jede Messung weckt den Bildschirm aus der Ruherate
                 val idle = SystemClock.elapsedRealtime() - since > VPN_FAST_MS
+                // Erste Messung nach einer Pause: gleich noch einmal messen, erst dann steht die Datenrate fest
+                if (info.rxRate == null && (connected || info.source == VpnInfo.Source.SYSTEM)) { delay(1_000); continue }
                 delay(maxOf(interval, if (idle) 10_000L else if (fast) 0L else 5_000L))
             }
         }

@@ -76,6 +76,10 @@ object Updater {
     var waitingForWifi by mutableStateOf(false)
         private set
 
+    /** Die Installation wurde abgelehnt: nicht von selbst wiederholen, nur noch darauf hinweisen. */
+    var declined by mutableStateOf(false)
+        private set
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
     private lateinit var app: Context
@@ -102,17 +106,23 @@ object Updater {
                 install(UpdateState.Ready(s.release, s.permissionFor))
             }
             is UpdateState.Idle, is UpdateState.UpToDate, is UpdateState.Failed -> {
-                val now = System.currentTimeMillis()
-                if (Prefs.autoUpdate && now - Prefs.lastUpdateCheck > CHECK_INTERVAL_MS && now - lastFailure > RETRY_AFTER_ERROR_MS) {
-                    check(auto = true)
-                }
+                if (Prefs.autoUpdate && checkDue()) check(auto = true)
             }
             // Im Mobilfunk gefunden: laden, sobald WLAN da ist
             is UpdateState.Available -> if (Prefs.autoUpdate && waitingForWifi && job?.isActive != true && Power.cheapToPrefetch(app)) {
                 job = scope.launch { downloadNow(s.release) }
+            } else if (Prefs.autoUpdate && !waitingForWifi && checkDue()) {
+                // Gefunden, aber nicht installiert: sonst fände der Launcher nie wieder ein Update, solange er läuft
+                check(auto = true)
             }
             else -> Unit
         }
+    }
+
+    private fun checkDue(): Boolean {
+        val now = System.currentTimeMillis()
+        // Außerhalb der Spanne auch, wenn die Uhr zurückgestellt wurde
+        return now - Prefs.lastUpdateCheck !in 0..CHECK_INTERVAL_MS && now - lastFailure !in 0..RETRY_AFTER_ERROR_MS
     }
 
     fun canInstall(): Boolean = app.packageManager.canRequestPackageInstalls()
@@ -143,7 +153,7 @@ object Updater {
                 UpdateState.Failed("Prüfen fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}")
             }
             val s = state
-            if (auto && s is UpdateState.Available) {
+            if (auto && s is UpdateState.Available && !declined) {
                 if (Power.cheapToPrefetch(app)) downloadNow(s.release) else waitingForWifi = true
             }
         }
@@ -152,6 +162,7 @@ object Updater {
     /** Lädt das Release herunter und installiert es danach. */
     fun download(release: Release) {
         if (job?.isActive == true) return
+        declined = false
         job = scope.launch {
             downloadNow(release)
             (state as? UpdateState.Ready)?.takeIf { it.newPackage == null }?.let { withContext(Dispatchers.Main) { install(it) } }
@@ -234,6 +245,7 @@ object Updater {
             else -> {
                 val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                 state = if (status == PackageInstaller.STATUS_FAILURE_ABORTED) {
+                    declined = true
                     release?.let { UpdateState.Available(it) } ?: UpdateState.Idle
                 } else {
                     UpdateState.Failed("Installation fehlgeschlagen: ${msg ?: "Fehler $status"}")

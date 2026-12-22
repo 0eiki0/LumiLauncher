@@ -9,6 +9,7 @@ import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
 import android.os.CancellationSignal
+import android.os.SystemClock
 import com.minimal.launcher.Http
 import com.minimal.launcher.Power
 import com.minimal.launcher.Prefs
@@ -70,6 +71,8 @@ object WeatherRepository {
     /** Ein Standort, der jünger ist, reicht fürs Wetter (spart eine neue Ortung). Einstellbar. */
     private val locationMaxAgeMs get() = Prefs.locationIntervalMin * 60_000L
     @Volatile private var lastAttempt = 0L
+    /** Beginn des letzten Abrufs (Zeit seit Gerätestart). */
+    @Volatile private var lastStart = -1L
 
     fun init(context: Context) {
         appContext = context.applicationContext
@@ -83,16 +86,20 @@ object WeatherRepository {
     }
 
     fun refresh(force: Boolean = false) {
-        scope.launch { doRefresh(force) }
+        val asked = SystemClock.elapsedRealtime()
+        scope.launch { doRefresh(force, asked) }
     }
 
-    private suspend fun doRefresh(force: Boolean) = mutex.withLock {
+    private suspend fun doRefresh(force: Boolean, asked: Long) = mutex.withLock {
         if (!Prefs.weatherEnabled) return@withLock
+        // Mehrmals schnell getippt: ein Abruf, der erst danach begonnen hat, reicht für alle
+        if (force && lastStart > asked) return@withLock
         val current = _state.value.weather
         val now0 = System.currentTimeMillis()
-        if (!force && current != null && now0 - current.fetchedAt < maxAgeMs) return@withLock
-        if (!force && (_state.value.error != null || _state.value.needsSetup) && now0 - lastAttempt < RETRY_AFTER_ERROR_MS) return@withLock
+        if (!force && current != null && now0 - current.fetchedAt in 0 until maxAgeMs) return@withLock
+        if (!force && (_state.value.error != null || _state.value.needsSetup) && now0 - lastAttempt in 0 until RETRY_AFTER_ERROR_MS) return@withLock
         lastAttempt = now0
+        lastStart = SystemClock.elapsedRealtime()
 
         _state.update { it.copy(loading = true, error = null) }
         try {

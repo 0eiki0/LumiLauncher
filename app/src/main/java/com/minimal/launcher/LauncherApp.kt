@@ -12,6 +12,8 @@ import com.minimal.launcher.weather.WeatherRepository
 class LauncherApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        // Android liest die Datei nebenher ein, NewsSeen.init muss dann kaum noch darauf warten
+        getSharedPreferences(NewsSeen.FILE, MODE_PRIVATE)
         Prefs.init(this)
         HomeStore.init()
         WeatherRepository.init(this)
@@ -20,5 +22,11 @@ class LauncherApp : Application() {
         NewsSeen.init(this)
         NewsImages.init(this)
         ArticleViewer.init(this)
+    }
+
+    /** Im Hintergrund weniger Speicher belegen, damit Android den Launcher seltener beendet und neu starten muss. */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_BACKGROUND) NewsImages.trimMemory()
     }
 }

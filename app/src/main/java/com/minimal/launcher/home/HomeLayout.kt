@@ -65,7 +65,7 @@ data class HomeLayout(val items: List<Placed> = emptyList(), val pageCount: Int 
         items = items.mapNotNull { pl ->
             when (val i = pl.item) {
                 is AppItem -> if (i.key == key) null else pl
-                is FolderItem -> if (key in i.apps) collapse(pl.copy(item = i.copy(apps = i.apps - key))) else pl
+                is FolderItem -> if (key in i.apps) collapse(pl.copy(item = i.copy(apps = i.apps.filterNot { it == key }))) else pl
             }
         },
     )
@@ -126,11 +126,13 @@ data class HomeLayout(val items: List<Placed> = emptyList(), val pageCount: Int 
         val dstItem = dst?.item
         val result = when {
             dstItem == null -> rest + src.copy(loc = to)
+            // Dieselbe App liegt doppelt auf dem Homescreen: kein Ordner mit zwei gleichen Apps, nur eine bleibt
+            srcItem is AppItem && (srcItem == dstItem || srcItem.key in (dstItem as? FolderItem)?.apps.orEmpty()) -> rest + dst
             srcItem is AppItem && dstItem is AppItem ->
                 rest + Placed(FolderItem(newFolderId(), "Ordner", listOf(dstItem.key, srcItem.key)), to)
             srcItem is AppItem && dstItem is FolderItem ->
                 rest + Placed(dstItem.copy(apps = dstItem.apps + srcItem.key), to)
-            else -> rest + src.copy(loc = to) + dst!!.copy(loc = from)
+            else -> rest + src.copy(loc = to) + dst.copy(loc = from)
         }
         val maxPage = result.maxOfOrNull { (it.loc as? Loc.Page)?.page ?: 0 } ?: 0
         return copy(items = result, pageCount = maxOf(pageCount, maxPage + 1))
