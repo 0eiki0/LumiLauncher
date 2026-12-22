@@ -517,8 +517,8 @@ private fun LazyListScope.newsPage() {
     item {
         Card("Beiträge öffnen") {
             SwitchRow(
-                "Im Fenster über dem Launcher",
-                "Fährt von unten hoch, lässt sich größer ziehen oder wegwischen. Aus: im ganzen Browser.",
+                "Direkt im Launcher öffnen",
+                "Im Vollbild, mit Zurück oder ✕ wieder zu den News. Aus: in der Browser-App.",
                 Prefs.newsInSheet,
             ) { Prefs.newsInSheet = it }
         }

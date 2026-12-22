@@ -17,8 +17,7 @@ import androidx.browser.customtabs.CustomTabsSession
 import com.minimal.launcher.Prefs
 
 /**
- * Öffnet Beiträge in einem Fenster, das von unten über den Launcher fährt
- * (Chrome "Partial Custom Tab"). Es lässt sich größer ziehen oder nach unten wegwischen.
+ * Öffnet Beiträge im Vollbild direkt aus dem Launcher (Chrome "Custom Tab"). Zurück oder ✕ führt zur News-Seite.
  * Ohne passenden Browser öffnet sich der Beitrag ganz normal.
  */
 object ArticleViewer {
@@ -78,7 +77,7 @@ object ArticleViewer {
             openInBrowser(activity, uri)
             return
         }
-        runCatching { openSheet(activity, uri) }.onFailure { openInBrowser(activity, uri) }
+        runCatching { openFullscreen(activity, uri) }.onFailure { openInBrowser(activity, uri) }
     }
 
     /**
@@ -88,16 +87,12 @@ object ArticleViewer {
     internal fun webUri(url: String): Uri? =
         Uri.parse(url.trim()).takeIf { it.scheme?.lowercase() in setOf("https", "http") && !it.host.isNullOrEmpty() }
 
-    private fun openSheet(activity: Activity, uri: Uri) {
-        // Volle Bildschirmhöhe: Chrome begrenzt das Fenster selbst auf den Platz unter der Statusleiste,
-        // es bleibt aber ein Fenster, das sich nach unten wegwischen lässt.
-        val height = activity.windowManager.currentWindowMetrics.bounds.height()
+    /** Ohne Höhenangabe: mit einer bliebe es ein Fenster, das Chrome immer unterhalb der Statusleiste enden lässt. */
+    private fun openFullscreen(activity: Activity, uri: Uri) {
         val dark = CustomTabColorSchemeParams.Builder().setToolbarColor(0xFF1E1F24.toInt()).build()
-        // Ohne fertige Verbindung geht es auch: das Fenster braucht nur den Start "mit Ergebnis".
+        // Ohne fertige Verbindung geht es auch: die Seite ist dann nur nicht vorgeladen.
         val builder = session?.let { CustomTabsIntent.Builder(it) } ?: CustomTabsIntent.Builder()
         val tab = builder
-            .setInitialActivityHeightPx(height, CustomTabsIntent.ACTIVITY_HEIGHT_ADJUSTABLE)
-            .setToolbarCornerRadiusDp(MAX_CORNER_DP) // mehr erlaubt Custom Tabs nicht (sonst Absturz)
             .setShowTitle(true)
             .setShareState(CustomTabsIntent.SHARE_STATE_ON)
             .setUrlBarHidingEnabled(true)
@@ -105,16 +100,10 @@ object ArticleViewer {
             .setColorSchemeParams(CustomTabsIntent.COLOR_SCHEME_DARK, dark)
             .setDefaultColorSchemeParams(dark)
             .build()
-        tab.intent.data = uri
-        // Für die Fenster-Ansicht verlangt Chrome einen Start "mit Ergebnis".
-        @Suppress("DEPRECATION")
-        activity.startActivityForResult(tab.intent, REQUEST_CODE)
+        tab.launchUrl(activity, uri)
     }
 
     private fun openInBrowser(context: Context, uri: Uri) {
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
-
-    const val REQUEST_CODE = 4711
-    internal const val MAX_CORNER_DP = 16
 }
