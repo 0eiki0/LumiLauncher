@@ -1,5 +1,9 @@
 package com.minimal.launcher.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.layout.layout
@@ -249,10 +253,10 @@ fun Dock(
     }
 }
 
-/** [moving]: Es wird gerade gewischt oder etwas verschoben. Dann sind die Punkte immer zu sehen. */
+/** [news]: Ganz vorne ein kleines Zeitungs-Symbol für die News-Seite (Seite -1). [moving]: Es wird gerade gewischt oder etwas verschoben. Dann sind die Punkte immer zu sehen. */
 @Composable
-fun PageIndicator(count: Int, currentPage: () -> Int, moving: () -> Boolean) {
-    if (count <= 1) return
+fun PageIndicator(count: Int, news: Boolean, currentPage: () -> Int, moving: () -> Boolean) {
+    if (count <= 1 && !news) return
     val current = currentPage()
     val keep = !Prefs.hidePageDots || moving()
     val alpha = remember { Animatable(1f) }
@@ -272,13 +276,31 @@ fun PageIndicator(count: Int, currentPage: () -> Int, moving: () -> Boolean) {
             .testTag("page-dots")
             .fillMaxWidth().padding(bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (news) NewsMark(selected = current < 0)
         repeat(count) { i ->
             Box(
                 Modifier.size(if (i == current) 7.dp else 6.dp).clip(CircleShape)
                     .background(Color.White.copy(alpha = if (i == current) 0.95f else 0.4f)),
             )
         }
+    }
+}
+
+/** Kleine Zeitung: Bild oben links, daneben und darunter Textzeilen. */
+@Composable
+private fun NewsMark(selected: Boolean) {
+    val color = Color.White.copy(alpha = if (selected) 0.95f else 0.6f)
+    Canvas(Modifier.testTag("news-mark").size(12.dp, 10.dp)) {
+        val line = 1.dp.toPx()
+        drawRoundRect(
+            color, topLeft = Offset(line / 2, line / 2), size = Size(size.width - line, size.height - line),
+            cornerRadius = CornerRadius(2.dp.toPx()), style = Stroke(line),
+        )
+        drawRect(color, topLeft = Offset(2.5.dp.toPx(), 2.5.dp.toPx()), size = Size(3.dp.toPx(), 2.5.dp.toPx()))
+        drawRect(color, topLeft = Offset(6.5.dp.toPx(), 3.dp.toPx()), size = Size(3.dp.toPx(), line))
+        drawRect(color, topLeft = Offset(2.5.dp.toPx(), 6.5.dp.toPx()), size = Size(7.dp.toPx(), line))
     }
 }
 

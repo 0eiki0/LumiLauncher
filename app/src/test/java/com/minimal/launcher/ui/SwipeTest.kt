@@ -4,7 +4,11 @@ import android.content.ComponentName
 import android.graphics.Bitmap
 import android.os.Process
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -29,6 +33,8 @@ import com.minimal.launcher.home.Placed
 import com.minimal.launcher.news.NewsRepository
 import com.minimal.launcher.news.NewsState
 import com.minimal.launcher.widgets.WidgetController
+import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -40,6 +46,7 @@ import org.robolectric.annotation.Config
 
 /** Wischen zwischen den Seiten, Home-Taste und Ziehen über mehrere Seiten. */
 @RunWith(RobolectricTestRunner::class)
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w411dp-h923dp-420dpi")
 class SwipeTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
@@ -64,7 +71,7 @@ class SwipeTest {
         HomeStore.replace(
             HomeLayout(pages.mapIndexed { i, a -> Placed(AppItem(a.key), Loc.Page(i, 0, 3)) } + Placed(AppItem(dock.key), Loc.Dock(0)), pageCount = 3),
         )
-        compose.setContent { LauncherTheme { LauncherRoot(WidgetController(compose.activity), home) } }
+        compose.setContent { LauncherTheme { Box(Modifier.background(Color(0xFF2B3A55))) { LauncherRoot(WidgetController(compose.activity), home) } } }
         compose.waitForIdle()
     }
 
@@ -120,6 +127,17 @@ class SwipeTest {
             Prefs.hidePageDots = false
             compose.mainClock.autoAdvance = true
         }
+    }
+
+    @Test
+    fun newsMarkOnlyWithNewsPage() {
+        start(news = true)
+        val mark = compose.onNodeWithTag("news-mark", useUnmergedTree = true)
+        mark.assertIsDisplayed()
+        System.getProperty("shots.dir")?.takeIf { it.isNotEmpty() }?.let { compose.onRoot().captureRoboImage(File(it, "punkte.png").path) }
+        Prefs.newsEnabled = false
+        compose.waitForIdle()
+        mark.assertDoesNotExist()
     }
 
     @Test
