@@ -13,12 +13,12 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.minimal.launcher.Prefs
 import com.minimal.launcher.news.Article
-import com.minimal.launcher.news.ArticleViewer
 import com.minimal.launcher.news.NewsImages
 import com.minimal.launcher.news.NewsRepository
 import com.minimal.launcher.news.NewsSeen
 import com.minimal.launcher.news.NewsState
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
@@ -37,7 +37,7 @@ class NewsClickTest {
 
     private fun setUp(withBrowser: Boolean) {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
-        Prefs.init(ctx); NewsSeen.init(ctx); NewsImages.init(ctx); ArticleViewer.init(ctx)
+        Prefs.init(ctx); NewsSeen.init(ctx); NewsImages.init(ctx)
         Prefs.newsInSheet = true; Prefs.newsImages = false
         val pm = shadowOf(ctx.packageManager)
         val browser = ComponentName("com.android.chrome", "Main")
@@ -49,8 +49,6 @@ class NewsClickTest {
             val svc = ComponentName("com.android.chrome", "CctService")
             pm.addServiceIfNotPresent(svc)
             pm.addIntentFilterForService(svc, IntentFilter("android.support.customtabs.action.CustomTabsService"))
-            // Auf dem Handy meldet Android den Dienst mit Namen; die Simulation braucht das ausdrücklich.
-            shadowOf(ctx as android.app.Application).setComponentNameAndServiceForBindService(svc, android.os.Binder())
         }
         NewsRepository.setStateForTest(NewsState(
             articles = listOf(Article("Erste Meldung", "https://example.org/1", "Test", Instant.now(), "")),
@@ -58,6 +56,8 @@ class NewsClickTest {
         ))
         compose.setContent { NewsScreen(isVisible = true) }
         compose.waitForIdle()
+        // Erst beim Antippen eines Beitrags darf der Browser starten
+        assertEquals(0, shadowOf(ctx as android.app.Application).boundServiceConnections.size)
     }
 
     @Test
@@ -77,6 +77,7 @@ class NewsClickTest {
         assertNotNull(started)
         // Direkt aus dem Launcher (Custom Tab) und nicht in der Browser-App …
         org.junit.Assert.assertTrue(started.hasExtra("android.support.customtabs.extra.SESSION"))
+        assertEquals("com.android.chrome", started.`package`)
         // … und ohne Höhenangabe, sonst zeigt Chrome nur ein Fenster unterhalb der Statusleiste
         org.junit.Assert.assertFalse(started.hasExtra(androidx.browser.customtabs.CustomTabsIntent.EXTRA_INITIAL_ACTIVITY_HEIGHT_PX))
     }

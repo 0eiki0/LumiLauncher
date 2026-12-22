@@ -32,6 +32,8 @@ data class VpnInfo(
     val error: String? = null,
     /** VPN Warden meldet Änderungen von selbst, siehe [VpnStatus.observe]. */
     val pushes: Boolean = false,
+    /** false im Energiesparmodus: dann wird die Datenrate nicht gemessen. */
+    val showRate: Boolean = true,
 ) {
     enum class Source { WARDEN, SYSTEM }
 }

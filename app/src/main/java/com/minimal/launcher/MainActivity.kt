@@ -76,8 +76,8 @@ class MainActivity : ComponentActivity() {
         emergency?.let { it.onResume(); return }
         homeTracker.onResume()
         WeatherRepository.refresh()
-        // News lädt sonst erst, wenn man die Seite öffnet. Vorab nur im WLAN und ohne Energiesparmodus.
-        if (Prefs.newsEnabled && NewsRepository.isStale(NewsRepository.PREFETCH_AGE_MS) && Power.cheapToPrefetch(this)) NewsRepository.refresh(maxAgeMs = NewsRepository.PREFETCH_AGE_MS)
+        // News lädt sonst erst, wenn man die Seite öffnet. Vorab nur, wenn du News nutzt, im WLAN und ohne Energiesparmodus.
+        if (Prefs.newsEnabled && NewsRepository.worthPrefetching() && NewsRepository.isStale(NewsRepository.PREFETCH_AGE_MS) && Power.cheapToPrefetch(this)) NewsRepository.refresh(maxAgeMs = NewsRepository.PREFETCH_AGE_MS)
         Updater.onHomeVisible()
     }
 

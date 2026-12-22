@@ -207,7 +207,7 @@ internal fun WeatherIntervalSettings() {
 internal fun VpnIntervalSettings() {
     IntervalChoice(
         "Aktualisieren alle",
-        "Gilt bei verbundenem VPN, nur solange der Homescreen zu sehen ist. Ohne Verbindung und im Energiesparmodus höchstens alle 5 Sekunden, nach einer Minute auf dem Homescreen alle 10.",
+        "Gilt bei verbundenem VPN in den ersten 15 Sekunden auf dem Homescreen, danach höchstens alle 15 Sekunden. Im Energiesparmodus wird keine Datenrate gemessen.",
         listOf(1 to "1 s", 2 to "2 s", 5 to "5 s", 10 to "10 s"),
         Prefs.vpnIntervalSec,
     ) { Prefs.vpnIntervalSec = it }

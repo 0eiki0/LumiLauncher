@@ -45,7 +45,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -115,7 +114,9 @@ object AppRepository {
             override fun onPackagesAvailable(p: Array<out String>?, u: UserHandle?, r: Boolean) { p?.forEach { changed(it, u) } }
             override fun onShortcutsChanged(packageName: String, shortcuts: MutableList<ShortcutInfo>, user: UserHandle) {
                 // Messenger melden das ständig. Nur wichtig, wenn etwas aus dieser App auf dem Homescreen liegt.
-                if (shortcutKeys().any { it.packageName == packageName }) scope.launch { loadPinned() }
+                if (shortcutKeys().none { it.packageName == packageName }) return
+                pinnedStale = true
+                if (homeVisible.value) loadPinnedSoon()
             }
             override fun onPackagesUnavailable(p: Array<out String>?, u: UserHandle?, r: Boolean) { p?.forEach { changed(it, u) } }
         }, Handler(Looper.getMainLooper()))
@@ -139,7 +140,7 @@ object AppRepository {
     fun setHomeVisible(visible: Boolean) {
         homeVisible.value = visible
         // Fehlt noch etwas, war Lumi beim Laden vielleicht nicht der Standard-Launcher
-        if (visible && _pinned.value.size < shortcutKeys().size) scope.launch { loadPinned() }
+        if (visible && (pinnedStale || _pinned.value.size < shortcutKeys().size)) loadPinnedSoon()
     }
 
     /** Nur für Tests: feste App-Liste setzen. */
@@ -177,8 +178,7 @@ object AppRepository {
 
     /**
      * Lädt die App-Liste neu. [debounce]: kurz warten, damit z. B. viele App-Updates hintereinander
-     * (nachts im Play Store) nur einmal neu laden. Ist der Homescreen nicht zu sehen, wartet es bis dahin,
-     * höchstens aber [HIDDEN_WAIT_MS].
+     * (nachts im Play Store) nur einmal neu laden. Ist der Homescreen nicht zu sehen, wartet es bis dahin.
      */
     fun reload(debounce: Boolean = false) {
         changes += Change(null, null, redraw = false)
@@ -190,7 +190,7 @@ object AppRepository {
         loadJob = scope.launch {
             if (debounce) {
                 delay(800)
-                withTimeoutOrNull(HIDDEN_WAIT_MS) { homeVisible.first { it } }
+                homeVisible.first { it }
             }
             val list = loadMutex.withLock {
                 // Beim Start zuerst die Apps auf dem Homescreen zeigen, der Rest folgt gleich danach
@@ -298,7 +298,20 @@ object AppRepository {
     /** Stand der gezeichneten Verknüpfungen: nur geänderte neu zeichnen. */
     private var pinnedStamps = emptyMap<String, String>()
 
+    /** Seit dem letzten Laden hat eine App ihre Verknüpfungen geändert. Unsichtbar wird das nur gemerkt. */
+    @Volatile private var pinnedStale = false
+    private var pinnedJob: Job? = null
+
+    /** Mehrere Meldungen kurz hintereinander (z. B. neue Chatnachrichten) nur einmal auswerten. */
+    private fun loadPinnedSoon() {
+        if (pinnedJob?.isActive == true) return
+        pinnedJob = scope.launch {
+            do { delay(300); loadPinned() } while (pinnedStale && homeVisible.value)
+        }
+    }
+
     private suspend fun loadPinned() = pinnedMutex.withLock {
+        pinnedStale = false
         val keys = shortcutKeys()
         if (keys.isEmpty()) { _pinned.value = emptyList(); return@withLock }
         val old = _pinned.value.associateBy { it.key }
@@ -473,7 +486,6 @@ object AppRepository {
     private const val ICON_PX = 192
     /** Erhöhen, wenn [drawIcon] anders zeichnet. */
     private const val ICON_VERSION = 1
-    private const val HIDDEN_WAIT_MS = 60_000L
     private const val RETRY_MS = 5_000L
     private const val MAX_RETRIES = 4
 

@@ -3,7 +3,6 @@ package com.minimal.launcher
 import android.app.Application
 import com.minimal.launcher.apps.AppRepository
 import com.minimal.launcher.home.HomeStore
-import com.minimal.launcher.news.ArticleViewer
 import com.minimal.launcher.news.NewsImages
 import com.minimal.launcher.news.NewsRepository
 import com.minimal.launcher.news.NewsSeen
@@ -30,7 +29,6 @@ class LauncherApp : Application() {
         NewsRepository.init(this)
         NewsSeen.init(this)
         NewsImages.init(this)
-        ArticleViewer.init(this)
     }
 
     /** Im Hintergrund weniger Speicher belegen, damit Android den Launcher seltener beendet und neu starten muss. */

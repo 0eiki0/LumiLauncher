@@ -6,6 +6,7 @@ import android.util.AtomicFile
 import android.content.Context
 import android.text.Html
 import android.util.Xml
+import com.minimal.launcher.BuildConfig
 import com.minimal.launcher.Http
 import com.minimal.launcher.Prefs
 import kotlinx.coroutines.CoroutineScope
@@ -84,6 +85,10 @@ object NewsRepository {
     /** Auf Vorrat (News-Seite nicht offen) seltener laden; beim Öffnen gilt [MAX_AGE_MS]. */
     const val PREFETCH_AGE_MS = 60 * 60 * 1000L
 
+    /** Wer die News seit ein paar Tagen nicht geöffnet hat, braucht sie nicht auf Vorrat. */
+    fun worthPrefetching(): Boolean = System.currentTimeMillis() - Prefs.newsLastOpened in 0 until PREFETCH_IF_USED_MS
+    private const val PREFETCH_IF_USED_MS = 3 * 24 * 60 * 60 * 1000L
+
     /** Ob die Beiträge älter als [maxAgeMs] sind und gerade geladen werden darf. */
     fun isStale(maxAgeMs: Long = MAX_AGE_MS): Boolean {
         val s = _state.value
@@ -93,6 +98,7 @@ object NewsRepository {
 
     /** Nur für Tests. */
     internal fun setStateForTest(state: NewsState) { _state.value = state }
+    internal fun forgetFetchedForTest() = fetched.clear()
 
     private var file: AtomicFile? = null
     private var restoring: Job? = null
@@ -106,6 +112,13 @@ object NewsRepository {
     internal fun restore() {
         val saved = runCatching { NewsJson.decode(file!!.readFully().decodeToString()) }.getOrNull() ?: return
         val feeds = Prefs.feeds.filter { it.enabled }
+        // Damit unveränderte Quellen auch nach einem Neustart nicht neu geladen werden. Nach einem Lumi-Update schon,
+        // vielleicht liest die neue Version mehr daraus.
+        if (saved.appVersion == BuildConfig.VERSION_NAME) feeds.forEach { feed ->
+            val tag = saved.tags[feed.url] ?: return@forEach
+            val articles = saved.articles.filter { it.source == feed.name }
+            if (articles.isNotEmpty()) fetched.putIfAbsent(feed, Fetched(tag.etag, tag.lastModified, articles))
+        }
         val names = feeds.mapTo(HashSet()) { it.name }
         // Andere Quellen als beim Speichern: anzeigen, aber gleich neu laden
         val updatedAt = if (saved.feeds == feeds.map { it.url }) saved.updatedAt else 0
@@ -117,10 +130,12 @@ object NewsRepository {
 
     internal fun save(articles: List<Article>, updatedAt: Long, feeds: List<Feed>) {
         val f = file ?: return
+        val tags = feeds.mapNotNull { feed -> fetched[feed]?.let { feed.url to NewsJson.Tag(it.etag, it.lastModified) } }.toMap()
+        val saved = NewsJson.Saved(articles, updatedAt, feeds.map { it.url }, tags, BuildConfig.VERSION_NAME)
         runCatching {
             val out = f.startWrite()
             try {
-                out.write(NewsJson.encode(NewsJson.Saved(articles, updatedAt, feeds.map { it.url })).toByteArray())
+                out.write(NewsJson.encode(saved).toByteArray())
                 f.finishWrite(out)
             } catch (e: Exception) { f.failWrite(out); throw e }
         }

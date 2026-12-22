@@ -82,4 +82,17 @@ class VpnStatusTest {
         assertEquals(false, VpnStatus.parse(old)!!.pushes)
         assertEquals(true, VpnStatus.parse(old.apply { putBoolean("push", true) })!!.pushes)
     }
+
+    @Test
+    fun asksLessOftenWhenPossible() {
+        fun wait(connected: Boolean = true, saving: Boolean = false, idle: Boolean = false, pushes: Boolean = true) =
+            com.minimal.launcher.ui.vpnWaitMs(connected, saving, idle, pushes, interval = 2_000)
+        assertEquals(2_000L, wait())
+        assertEquals(15_000L, wait(idle = true))
+        assertEquals(60_000L, wait(connected = false))
+        assertEquals(60_000L, wait(saving = true))
+        // Ohne Meldungen von VPN Warden muss Lumi öfter nachsehen
+        assertEquals(5_000L, wait(connected = false, pushes = false))
+        assertEquals(15_000L, wait(saving = true, pushes = false))
+    }
 }

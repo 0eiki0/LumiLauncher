@@ -30,7 +30,7 @@ object Backup {
     private const val VERSION = 1
 
     /** Nicht sichern: an die Installation gebunden oder nur Zwischenspeicher. */
-    private val EXCLUDED = setOf("widgets", "last_update_check", "weather_cache")
+    private val EXCLUDED = setOf("widgets", "last_update_check", "weather_cache", "news_last_opened")
 
     data class Summary(val apps: Int, val folders: Int, val pages: Int, val settings: Int, val created: String, val fromVersion: String)
 

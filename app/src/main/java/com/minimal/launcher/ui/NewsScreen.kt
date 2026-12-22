@@ -77,24 +77,15 @@ fun NewsScreen(isVisible: Boolean) {
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var onlyNew by rememberSaveable { mutableStateOf(Prefs.newsOnlyUnseen) }
     val listState = rememberLazyListState()
-    // Browser nur vorbereiten, solange die News-Seite zu sehen ist (und die App im Vordergrund)
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    androidx.compose.runtime.DisposableEffect(isVisible, lifecycle) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, e ->
-            when (e) {
-                androidx.lifecycle.Lifecycle.Event.ON_START -> ArticleViewer.setActive(isVisible)
-                androidx.lifecycle.Lifecycle.Event.ON_STOP -> ArticleViewer.setActive(false)
-                else -> Unit
-            }
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer); ArticleViewer.setActive(false) }
-    }
-
     val lifecycleState by lifecycle.currentStateAsState()
     val active = isVisible && lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
     // Auch beim Zurückkommen aus einer App, wenn die News-Seite noch offen ist
-    LaunchedEffect(active) { if (active) NewsRepository.refresh() }
+    LaunchedEffect(active) { 
+        if (!active) return@LaunchedEffect
+        Prefs.newsLastOpened = System.currentTimeMillis()
+        NewsRepository.refresh()
+    }
 
     // Was beim Öffnen der Seite schon gesehen war. Fest für diesen Besuch, damit beim Lesen nichts verschwindet.
     var seenAtOpen by remember { mutableStateOf(NewsSeen.seen.keys) }

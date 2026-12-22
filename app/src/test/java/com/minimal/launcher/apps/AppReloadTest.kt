@@ -100,4 +100,23 @@ class AppReloadTest {
         AppRepository.reload()
         await { AppRepository.apps.value.any { it.packageName == "de.zwei" } }
     }
+
+    /** Unsichtbar wird nichts eingelesen, auch nicht nach langer Zeit. Beim Zurückkommen dann schon. */
+    @Test
+    fun hiddenHomeWaitsWithReading() {
+        Prefs.homeInitialized = true
+        AppRepository.setHomeVisible(true)
+        AppRepository.init(context)
+        add("de.eins", "Main")
+        AppRepository.reload()
+        await { AppRepository.apps.value.any { it.packageName == "de.eins" } }
+        AppRepository.setHomeVisible(false)
+        Thread.sleep(200)
+        add("de.spaet", "Main")
+        launcherApps.notifyPackageAdded("de.spaet")
+        Thread.sleep(1_500)
+        assertEquals(0, AppRepository.apps.value.count { it.packageName == "de.spaet" })
+        AppRepository.setHomeVisible(true)
+        await { AppRepository.apps.value.any { it.packageName == "de.spaet" } }
+    }
 }
