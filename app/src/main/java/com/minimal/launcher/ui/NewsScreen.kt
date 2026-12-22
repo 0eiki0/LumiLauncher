@@ -1,5 +1,7 @@
 package com.minimal.launcher.ui
 
+import android.os.SystemClock
+import kotlinx.coroutines.delay
 import android.text.format.DateUtils
 import android.app.Activity
 import androidx.compose.foundation.Image
@@ -96,18 +98,32 @@ fun NewsScreen(isVisible: Boolean) {
 
     // Was beim Öffnen der Seite schon gesehen war. Fest für diesen Besuch, damit beim Lesen nichts verschwindet.
     var seenAtOpen by remember { mutableStateOf(NewsSeen.seen.keys) }
-    val seenThisVisit = remember { mutableSetOf<String>() }
+    var visit by remember { mutableStateOf(NewsVisit()) }
+    // Zeit auf der Seite. Sie zählt nur, solange man wirklich hinschaut, und läuft nach einer Pause weiter.
+    val seenAfterMs = Prefs.newsSeenAfterSec * 1000L
+    LaunchedEffect(active, seenAfterMs) {
+        val v = visit
+        if (!active || v.longEnough) return@LaunchedEffect
+        val start = SystemClock.elapsedRealtime()
+        try {
+            delay(seenAfterMs - v.stayedMs)
+            v.longEnough = true
+        } finally {
+            v.stayedMs += SystemClock.elapsedRealtime() - start
+        }
+    }
     // Beendet Android den Launcher, während die Seite offen ist, bleibt Gesehenes trotzdem gesehen
-    LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { NewsSeen.markSeen(seenThisVisit.toList()) }
+    LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { visit.save() }
     LaunchedEffect(isVisible, Prefs.newsOnlyUnseen) {
         if (isVisible) {
-            // Alles, was beim Ansehen auf dem Bildschirm auftaucht, gilt als gesehen.
+            // Alles, was beim Ansehen auf dem Bildschirm auftaucht, gilt als gesehen, wenn der Besuch lang genug war.
+            val v = visit
             snapshotFlow { listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String } }
-                .collect { keys -> seenThisVisit += keys.filter { it.startsWith(ARTICLE_KEY) }.map { it.removePrefix(ARTICLE_KEY) } }
+                .collect { keys -> v.articles += keys.filter { it.startsWith(ARTICLE_KEY) }.map { it.removePrefix(ARTICLE_KEY) } }
         } else {
             // Schon beim Verlassen für den nächsten Besuch vorbereiten, damit die Liste beim Hinwischen fertig ist.
-            NewsSeen.markSeen(seenThisVisit.toList())
-            seenThisVisit.clear()
+            visit.save()
+            visit = NewsVisit()
             seenAtOpen = NewsSeen.seen.keys
             onlyNew = Prefs.newsOnlyUnseen
             listState.scrollToItem(0)
@@ -204,6 +220,15 @@ fun NewsScreen(isVisible: Boolean) {
 }
 
 private const val ARTICLE_KEY = "a:"
+
+/** Ein Besuch der News-Seite: was zu sehen war und ob er lang genug für "gesehen" war. */
+private class NewsVisit {
+    val articles = mutableSetOf<String>()
+    var stayedMs = 0L
+    var longEnough = false
+
+    fun save() { if (longEnough) NewsSeen.markSeen(articles.toList()) }
+}
 
 /** Pausen zwischen den Versuchen, ein Bild zu laden. */
 private val RETRY_MS = listOf(3_000L, 15_000L, 60_000L)

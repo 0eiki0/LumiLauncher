@@ -519,6 +519,11 @@ private fun LazyListScope.newsPage() {
                 "Beiträge, die du schon gesehen hast, sind unter „Alle“ zu finden",
                 Prefs.newsOnlyUnseen,
             ) { Prefs.newsOnlyUnseen = it }
+            SliderRow(
+                "Als gelesen zählen nach", Prefs.newsSeenAfterSec.toFloat(), 0f..30f, steps = 5,
+                label = if (Prefs.newsSeenAfterSec == 0) "sofort" else "${Prefs.newsSeenAfterSec} s",
+            ) { Prefs.newsSeenAfterSec = (it / 5).roundToInt() * 5 }
+            Hint("So lange muss die News-Seite offen sein. Bist du kürzer dort, bleiben die Beiträge neu. Geöffnete Beiträge zählen sofort.")
             SwitchRow("Titelbilder anzeigen", "Werden aus den Feeds geladen", Prefs.newsImages) { Prefs.newsImages = it }
             SwitchRow("Kurzbeschreibung anzeigen", null, Prefs.newsSummaries) { Prefs.newsSummaries = it }
         }
