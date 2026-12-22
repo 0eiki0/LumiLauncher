@@ -4,7 +4,6 @@ import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
-import android.graphics.Canvas
 import android.graphics.Color
 import android.util.Log
 import android.view.Gravity
@@ -31,6 +30,7 @@ internal class WidgetHost(
 /**
  * Widgets stammen aus fremden Apps. Ein Fehler darin darf nicht den ganzen Homescreen beenden,
  * darum erscheint stattdessen nur an dieser Stelle ein Hinweis. Das nächste Update des Widgets ersetzt ihn wieder.
+ * Fehler beim Aufbauen, Anordnen und Zeichnen fängt Android selbst ab, beim Ausmessen nicht.
  */
 internal open class SafeWidgetView(context: Context) : AppWidgetHostView(context) {
     private val background = Dispatchers.Default.asExecutor()
@@ -45,15 +45,6 @@ internal open class SafeWidgetView(context: Context) : AppWidgetHostView(context
         guard("onMeasure", onError = {
             setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec))
         }) { super.onMeasure(widthMeasureSpec, heightMeasureSpec) }
-    }
-
-    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        guard("onLayout") { super.onLayout(changed, left, top, right, bottom) }
-    }
-
-    override fun dispatchDraw(canvas: Canvas) {
-        val saved = canvas.saveCount
-        guard("draw", onError = { canvas.restoreToCount(saved) }) { super.dispatchDraw(canvas) }
     }
 
     override fun updateAppWidget(remoteViews: RemoteViews?) {
