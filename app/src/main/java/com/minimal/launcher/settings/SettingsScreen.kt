@@ -39,6 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Newspaper
@@ -90,6 +91,7 @@ enum class SettingsPage(val title: String, val icon: ImageVector) {
     Import("Von Lawnchair übernehmen", Icons.Outlined.MoveToInbox),
     Updates("Updates", Icons.Outlined.SystemUpdate),
     Backup("Sicherung", Icons.Outlined.SettingsBackupRestore),
+    Crashes("Abstürze", Icons.Outlined.BugReport),
     Help("Bedienung", Icons.Outlined.TouchApp),
     ;
 
@@ -194,6 +196,7 @@ private fun Overview(onOpen: (SettingsPage) -> Unit) {
             Group {
                 NavRow(SettingsPage.Updates, "Version ${Updater.currentVersion} · ${if (Prefs.autoUpdate) "automatisch" else "manuell"}", onOpen)
                 NavRow(SettingsPage.Backup, "Anordnung und Einstellungen sichern oder übernehmen", onOpen)
+                NavRow(SettingsPage.Crashes, "Fehlerberichte ansehen und teilen", onOpen)
                 NavRow(SettingsPage.Help, "Gesten und Tipps", onOpen)
             }
         }
@@ -330,6 +333,7 @@ private fun SubPage(page: SettingsPage, onBack: () -> Unit) {
                 SettingsPage.Hidden -> hiddenPage()
                 SettingsPage.Import -> importPage()
                 SettingsPage.Updates -> item { Card { UpdateSettings() } }
+                SettingsPage.Crashes -> item { Card { CrashSettings() } }
                 SettingsPage.Help -> helpPage()
             }
         }

@@ -12,10 +12,11 @@ import com.minimal.launcher.weather.WeatherRepository
 class LauncherApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        CrashGuard.init(this) // zuerst, damit auch Fehler beim Starten erfasst werden
         // Android liest die Datei nebenher ein, NewsSeen.init muss dann kaum noch darauf warten
         getSharedPreferences(NewsSeen.FILE, MODE_PRIVATE)
         Prefs.init(this)
-        HomeStore.init()
+        HomeStore.init(this)
         WeatherRepository.init(this)
         AppRepository.init(this)
         Updater.init(this)

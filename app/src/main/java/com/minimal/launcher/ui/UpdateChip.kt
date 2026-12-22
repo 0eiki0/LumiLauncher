@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.minimal.launcher.CrashGuard
 import com.minimal.launcher.Prefs
 import com.minimal.launcher.settings.SettingsActivity
 import com.minimal.launcher.update.UpdateState
@@ -93,6 +94,23 @@ fun MigrationChip() {
                 modifier = Modifier.clickable { Prefs.migrationDone = true }.padding(start = 6.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
             )
         }
+    }
+}
+
+/** Nach mehreren Abstürzen kurz hintereinander: erklären, warum die Widgets fehlen, und sie wieder einschalten. */
+@Composable
+fun WidgetsPausedChip() {
+    Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(top = 4.dp), contentAlignment = Alignment.TopCenter) {
+        Text(
+            "Nach Abstürzen ohne Widgets gestartet – tippen zum Einschalten",
+            color = Color.White,
+            fontSize = 13.sp,
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(Color(0xCC202124))
+                .clickable { CrashGuard.resumeWidgets() }
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+        )
     }
 }
 

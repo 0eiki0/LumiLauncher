@@ -131,9 +131,9 @@ object Prefs {
     var widgets: List<HomeWidget>
         get() = runCatching {
             val arr = JSONArray(widgetsJson)
-            (0 until arr.length()).map {
-                val o = arr.getJSONObject(it)
-                HomeWidget(o.getInt("id"), o.getInt("h"))
+            (0 until arr.length()).mapNotNull {
+                val o = arr.optJSONObject(it) ?: return@mapNotNull null
+                if (o.has("id")) HomeWidget(o.optInt("id"), o.optInt("h", 160)) else null
             }
         }.getOrDefault(emptyList())
         set(value) {

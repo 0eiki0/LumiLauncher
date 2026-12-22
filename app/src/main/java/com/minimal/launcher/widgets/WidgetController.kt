@@ -1,23 +1,37 @@
 package com.minimal.launcher.widgets
 
 import android.app.Activity
-import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.content.Intent
+import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import com.minimal.launcher.Prefs
 
 /** Verwaltet echte Android-Widgets (z. B. Google-Wetter, Kalender, Musik). */
 class WidgetController(private val activity: Activity, pendingId: Int = -1) {
     val manager: AppWidgetManager = AppWidgetManager.getInstance(activity)
-    private val host = AppWidgetHost(activity.applicationContext, HOST_ID)
+    private val host = WidgetHost(
+        activity.applicationContext, HOST_ID,
+        // z. B. App deinstalliert: Android hat das Widget schon gelöscht, also auch den Platz freigeben
+        onRemoved = { id -> activity.runOnUiThread { Prefs.removeWidget(id) } },
+        onProviders = { activity.runOnUiThread { revision++ } },
+    )
+    /** Ändert sich, wenn ein bisher nicht verfügbares Widget wieder da sein könnte. */
+    var revision by mutableIntStateOf(0)
+        private set
     /** Widget, das gerade noch bestätigt oder eingerichtet wird. Übersteht einen Neuaufbau der Activity. */
     @Volatile var pendingId = pendingId
         private set
 
-    fun startListening() = runCatching { host.startListening() }
+    fun startListening() {
+        runCatching { host.startListening() }
+        revision++ // solange der Homescreen nicht zu sehen war, meldet Android keine Änderungen
+    }
     fun stopListening() = runCatching { host.stopListening() }
 
     /**
@@ -90,10 +104,10 @@ class WidgetController(private val activity: Activity, pendingId: Int = -1) {
         Prefs.removeWidget(id)
     }
 
-    fun createView(context: Context, id: Int): AppWidgetHostView? {
-        val info = manager.getAppWidgetInfo(id) ?: return null
-        return host.createView(context, id, info)
-    }
+    /** null, wenn das Widget gerade nicht verfügbar ist, z. B. weil seine App aktualisiert wird. */
+    fun createView(context: Context, id: Int): AppWidgetHostView? = runCatching {
+        manager.getAppWidgetInfo(id)?.let { host.createView(context, id, it) }
+    }.onFailure { Log.w("LumiWidget", "Widget $id lässt sich nicht anzeigen", it) }.getOrNull()
 
     companion object {
         const val HOST_ID = 1024

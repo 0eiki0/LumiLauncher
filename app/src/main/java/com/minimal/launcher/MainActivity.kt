@@ -1,6 +1,7 @@
 package com.minimal.launcher
 
 import com.minimal.launcher.apps.AppRepository
+import com.minimal.launcher.home.HomeStore
 import com.minimal.launcher.notifications.Badges
 import android.content.Intent
 import android.os.Bundle
@@ -60,6 +61,7 @@ class MainActivity : ComponentActivity() {
         Badges.setHomeVisible(false)
         AppRepository.setHomeVisible(false)
         widgets.stopListening()
+        lifecycleScope.launch(Dispatchers.IO) { HomeStore.saveCopy() }
     }
 
     override fun onResume() {

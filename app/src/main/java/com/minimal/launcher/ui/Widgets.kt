@@ -1,11 +1,9 @@
 package com.minimal.launcher.ui
 
-import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetProviderInfo
-import android.graphics.Color as AColor
+import android.content.res.Configuration
 import android.os.Bundle
 import android.util.SizeF
-import android.widget.TextView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,22 +33,27 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.drawable.toBitmap
+import com.minimal.launcher.CrashGuard
 import com.minimal.launcher.Prefs
 import com.minimal.launcher.widgets.WidgetController
 import kotlinx.coroutines.Dispatchers
@@ -59,7 +62,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun WidgetArea(controller: WidgetController, editMode: Boolean) {
     val widgets = Prefs.widgets
-    if (widgets.isEmpty()) return
+    if (widgets.isEmpty() || CrashGuard.widgetsPaused) return
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         widgets.forEach { w ->
             key(w.id) {
@@ -96,23 +99,34 @@ private fun EditButton(text: String, onClick: () -> Unit) {
 
 @Composable
 private fun HostedWidget(controller: WidgetController, id: Int, heightDp: Int) {
-    BoxWithConstraints(Modifier.fillMaxWidth().height(heightDp.dp)) {
+    val context = LocalContext.current
+    // Hell/Dunkel gewechselt: neu aufbauen, damit das Widget seine Farben anpasst
+    val night = LocalConfiguration.current.uiMode and Configuration.UI_MODE_NIGHT_MASK
+    var hosted by remember(controller, id, night) { mutableStateOf(controller.createView(context, id)) }
+    // Noch nicht verfügbar: erneut versuchen, sobald sich etwas geändert haben könnte
+    val revision = controller.revision
+    LaunchedEffect(controller, id, night, revision) {
+        if (hosted == null) hosted = controller.createView(context, id)
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().height(heightDp.dp), contentAlignment = Alignment.Center) {
         val size = SizeF(maxWidth.value, maxHeight.value)
-        AndroidView(
-            factory = { ctx ->
-                controller.createView(ctx, id) ?: TextView(ctx).apply {
-                    text = "Widget nicht verfügbar"
-                    setTextColor(AColor.WHITE)
-                }
-            },
-            update = { view ->
-                if (view is AppWidgetHostView && view.tag != size) {
-                    view.tag = size
-                    view.updateAppWidgetSize(Bundle(), listOf(size))
-                }
-            },
-            modifier = Modifier.fillMaxSize(),
-        )
+        val view = hosted
+        if (view == null) {
+            Text("Widget nicht verfügbar", color = Color.White)
+        } else {
+            key(view) {
+                AndroidView(
+                    factory = { view },
+                    update = {
+                        if (it.tag != size) {
+                            it.tag = size
+                            it.updateAppWidgetSize(Bundle(), listOf(size))
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
     }
 }
 
