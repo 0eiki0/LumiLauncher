@@ -46,7 +46,7 @@ fun RenameDialog(app: AppEntry, onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("App umbenennen") },
+        title = { Text(if (app.shortcutId == null) "App umbenennen" else "Verknüpfung umbenennen") },
         text = {
             Column {
                 OutlinedTextField(

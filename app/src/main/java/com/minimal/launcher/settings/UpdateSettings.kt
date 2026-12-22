@@ -66,7 +66,7 @@ fun UpdateSettings() {
                 Text("Automatisch aktualisieren")
                 Text(
                     "Prüft alle 6 Stunden auf GitHub (${BuildConfig.UPDATE_REPO}) und installiert neue Versionen, " +
-                        "sobald du auf dem Homescreen bist. Von selbst geladen wird nur im WLAN.",
+                        "sobald der Bildschirm aus ist. Von selbst geladen wird nur im WLAN.",
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -113,6 +113,10 @@ fun UpdateSettings() {
                 MoveInfo(state)
             } else {
                 Text("Version ${state.release.version} ist bereit.")
+                if (Prefs.autoUpdate) Text(
+                    "Wird installiert, sobald der Bildschirm eine Weile aus ist.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Button(onClick = { Updater.install(state) }, modifier = Modifier.padding(top = 8.dp)) {
                     Text("Jetzt installieren")
                 }

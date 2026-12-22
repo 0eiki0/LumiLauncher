@@ -1,5 +1,9 @@
 package com.minimal.launcher.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import kotlinx.coroutines.flow.first
@@ -9,11 +13,6 @@ import androidx.compose.runtime.snapshotFlow
 import android.app.Activity
 import android.content.Intent
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -74,7 +73,8 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val apps by AppRepository.apps.collectAsState()
-    val appsByKey = remember(apps) { apps.associateBy { it.key } }
+    val pinned by AppRepository.pinned.collectAsState()
+    val appsByKey = remember(apps, pinned) { (apps + pinned).associateBy { it.key } }
     val layout = HomeStore.layout
     val newsEnabled = Prefs.newsEnabled
     val offset = if (newsEnabled) 1 else 0
@@ -196,11 +196,16 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
         // Alle Seiten fertig aufgebaut halten, damit beim Wischen nichts mehr aufgebaut werden muss. Direkt nach
         // dem Start erst nur die Nachbarseite, damit der Homescreen schnell erscheint.
         var allPagesReady by remember { mutableStateOf(false) }
+        var drawerReady by remember { mutableStateOf(false) }
         LaunchedEffect(apps.isNotEmpty()) {
             if (apps.isEmpty()) return@LaunchedEffect
             delay(800)
             snapshotFlow { pagerState.isScrollInProgress }.first { !it }
             allPagesReady = true
+            // Als Letztes die App-Übersicht, dann geht sie ohne Ruckeln auf
+            delay(700)
+            snapshotFlow { pagerState.isScrollInProgress || dragState.active }.first { !it }
+            drawerReady = true
         }
         // Beim Ziehen immer alle: Würde die Startseite des Icons entfernt, bräche das Ziehen ab.
         val keepPages = if (allPagesReady || dragState.active) offset + layout.pageCount else 1
@@ -266,16 +271,10 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
             }
 
             // Beim Ziehen aus dem Drawer bleibt er unsichtbar im Hintergrund, damit die Geste weiterläuft.
+            DrawerHost(open = drawerOpen, ready = drawerReady, resetKey = overlayKey, hidden = { dragState.external }) {
+                AppDrawer(apps = apps, drag = drag, open = drawerOpen, onClose = { drawerOpen = false })
+            }
             key(overlayKey) {
-                AnimatedVisibility(
-                    visible = drawerOpen,
-                    enter = slideInVertically { it / 3 } + fadeIn(),
-                    exit = slideOutVertically { it / 3 } + fadeOut(),
-                    modifier = Modifier.graphicsLayer { alpha = if (dragState.external) 0f else 1f },
-                ) {
-                    AppDrawer(apps = apps, drag = drag, onClose = { drawerOpen = false })
-                }
-
                 FolderOverlay(openFolder?.let { layout.findFolder(it) }, appsByKey, drag, onClose = { openFolder = null })
             }
 
@@ -312,6 +311,34 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
             onPick = { info -> widgetPicker = false; widgets.add(info) },
         )
     }
+}
+
+/**
+ * Zeigt die App-Übersicht mit Animation. Ab [ready] bleibt sie auch geschlossen aufgebaut, nur nicht platziert
+ * (unsichtbar, nicht antippbar), damit sie beim Öffnen sofort da ist. Neuer [resetKey]: ohne Animation umschalten.
+ */
+@Composable
+private fun DrawerHost(open: Boolean, ready: Boolean, resetKey: Int, hidden: () -> Boolean, content: @Composable () -> Unit) {
+    val progress = remember(resetKey) { Animatable(if (open) 1f else 0f) }
+    LaunchedEffect(progress, open) {
+        progress.animateTo(if (open) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 0.001f))
+    }
+    val shown by remember(progress) { derivedStateOf { progress.value > 0f } }
+    val visible = open || shown
+    if (!ready && !visible) return
+    Box(
+        Modifier
+            // Geschlossen auch für TalkBack nicht vorhanden
+            .then(if (visible) Modifier else Modifier.clearAndSetSemantics {})
+            .layout { measurable, constraints ->
+                val p = measurable.measure(constraints)
+                layout(p.width, p.height) { if (visible) p.place(0, 0) }
+            }
+            .graphicsLayer {
+                alpha = if (hidden()) 0f else progress.value.coerceIn(0f, 1f)
+                translationY = (1f - progress.value) * size.height / 3
+            },
+    ) { content() }
 }
 
 @Composable

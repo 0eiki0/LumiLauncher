@@ -10,6 +10,8 @@ Ein minimalistischer Android-Launcher für das Pixel 10 (Android 13 oder neuer),
 - **Dock:** 0 bis 6 Plätze, auf allen Seiten gleich.
 - **Ordner:** App auf App ziehen ergibt einen Ordner. Ordner lassen sich umbenennen (im geöffneten Ordner auf den Namen tippen), sortieren und auflösen.
 - **Drag & Drop:** lange drücken und ziehen. An den Bildschirmrand ziehen wechselt die Seite. Am rechten Rand der letzten Seite entsteht eine neue Seite, und leere Seiten verschwinden automatisch. Nach oben auf „Entfernen“ ziehen nimmt eine App vom Homescreen.
+- **Verknüpfungen:** „Zum Startbildschirm hinzufügen“ aus anderen Apps, z. B. eine Webseite aus Chrome. Sie lassen sich wie Apps verschieben, umbenennen und in Ordner legen. Dafür muss Lumi der Standard-Launcher sein.
+- **Notfall-Startseite:** Stürzt Lumi mehrmals hintereinander ab, startet es ohne Widgets. Hilft das nicht, erscheint eine einfache Seite mit App-Liste, Update und Absturzbericht.
 - **Import aus Lawnchair:** übernimmt Seiten, Positionen, Lücken, Ordner, Dock und Rastergröße aus einer `.lawnchairbackup`-Datei.
 - **Wetter-Widget:** aktuelle Temperatur, Zustand, gefühlte Temperatur und eine 5-Tage-Vorhersage. Die Daten kommen von Open-Meteo (kostenlos, ohne Konto). Als Ort dient entweder ein fest gewählter Ort oder der ungefähre Standort.
 - **Echte Android-Widgets:** jedes installierte Widget lässt sich hinzufügen, z. B. Kalender, Google-Wetter oder Musik. Im Bearbeiten-Modus kannst du Widgets verschieben, in der Höhe ändern und entfernen.
@@ -57,7 +59,7 @@ Zurück zum Pixel Launcher geht es jederzeit unter *Einstellungen → Apps → S
 
 ## Automatische Updates
 
-LumiLauncher prüft alle 6 Stunden die [GitHub-Releases](https://github.com/0eiki0/LumiLauncher/releases) und installiert eine neuere Version, sobald du auf dem Homescreen bist. Ein- und ausschalten lässt sich das unter *Lumi-Einstellungen → Updates*. Dort kannst du auch von Hand nach Updates suchen.
+LumiLauncher prüft alle 6 Stunden die [GitHub-Releases](https://github.com/0eiki0/LumiLauncher/releases) und lädt eine neuere Version, sobald du auf dem Homescreen bist, und installiert sie, wenn der Bildschirm aus ist (spätestens nach einem Tag auf dem Homescreen). Ein- und ausschalten lässt sich das unter *Lumi-Einstellungen → Updates*. Dort kannst du auch von Hand nach Updates suchen.
 
 - Einmalig braucht LumiLauncher die Berechtigung **„Unbekannte Apps installieren“**.
 - Das **erste** Update musst du einmal bestätigen. Danach ist LumiLauncher selbst als installierende App eingetragen, und Android installiert weitere Updates ohne Nachfrage.

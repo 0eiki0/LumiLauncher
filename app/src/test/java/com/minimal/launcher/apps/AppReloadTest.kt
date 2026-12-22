@@ -78,4 +78,26 @@ class AppReloadTest {
 
     private fun incremental(): Any = Class.forName("android.content.pm.IncrementalStatesInfo").constructors
         .first { it.parameterCount == 3 }.newInstance(false, 1f, 0L)
+
+    /** Android lehnt die Abfrage ab (bei Arbeits- und vertraulichen Profilen bekannt): Liste behalten, nicht abstürzen. */
+    @Test
+    fun unreadableProfileKeepsItsApps() {
+        Prefs.homeInitialized = true
+        add("de.eins", "Main")
+        AppRepository.setHomeVisible(true)
+        AppRepository.init(context)
+        await { AppRepository.apps.value.any { it.packageName == "de.eins" } }
+        val real = AppRepository.activityList
+        try {
+            var asked = 0
+            AppRepository.activityList = { _, _ -> asked++; throw SecurityException("abgelehnt") }
+            AppRepository.reload()
+            await { asked >= 1 }
+            Thread.sleep(300)
+            assertEquals(1, AppRepository.apps.value.count { it.packageName == "de.eins" })
+        } finally { AppRepository.activityList = real }
+        add("de.zwei", "Main")
+        AppRepository.reload()
+        await { AppRepository.apps.value.any { it.packageName == "de.zwei" } }
+    }
 }

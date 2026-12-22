@@ -38,6 +38,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import com.minimal.launcher.home.AppItem
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -123,6 +124,8 @@ fun AppIcon(
     val anchor = remember { MenuAnchor() }
     val density = LocalDensity.current
     val iconPx = with(density) { iconSize.toPx() }
+    val topPx = with(density) { 6.dp.toPx() }
+    val view = LocalView.current
     val shortcuts = remember(menuOpen) { if (menuOpen) AppRepository.shortcuts(app) else emptyList<ShortcutInfo>() }
 
     Column(
@@ -131,7 +134,7 @@ fun AppIcon(
             .onPlaced(anchor::update)
             .itemGestures(
                 key = app.key,
-                onTap = { AppRepository.launch(app); onLaunched() },
+                onTap = { AppRepository.launch(app, anchor.launchOrigin(view, iconPx, topPx)); onLaunched() },
                 onMenu = { menuOpen = true },
                 onDragStart = drag?.let { d -> { pos: Offset -> 
                     menuOpen = false
@@ -162,7 +165,7 @@ fun AppIcon(
             val dismiss = { menuOpen = false }
             if (shortcuts.isNotEmpty()) {
                 shortcuts.forEach { s ->
-                    GlassItem((s.shortLabel ?: s.longLabel ?: "").toString()) { dismiss(); AppRepository.startShortcut(s) }
+                    GlassItem((s.shortLabel ?: s.longLabel ?: "").toString()) { dismiss(); AppRepository.startShortcut(s, anchor.launchOrigin(view, iconPx, topPx)) }
                 }
                 GlassDivider()
             }

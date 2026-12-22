@@ -44,8 +44,10 @@ import com.minimal.launcher.vpn.VpnStatus
 import com.minimal.launcher.vpn.formatBytes
 import com.minimal.launcher.vpn.formatDuration
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Liest den VPN-Status im eingestellten Takt, solange der Homescreen sichtbar ist und [active] zutrifft
@@ -60,7 +62,9 @@ fun rememberVpnInfo(active: () -> Boolean = { true }): State<VpnInfo?> {
     return produceState<VpnInfo?>(null, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             val since = SystemClock.elapsedRealtime()
-            while (true) {
+            val changed = Channel<Unit>(Channel.CONFLATED)
+            val stopObserving = VpnStatus.observe(context) { changed.trySend(Unit) }
+            try { while (true) {
                 snapshotFlow { isActive() }.first { it }
                 val info = withContext(Dispatchers.IO) { meter.apply(VpnStatus.read(context)) }
                 snapshotFlow { isActive() }.first { it }
@@ -73,11 +77,21 @@ fun rememberVpnInfo(active: () -> Boolean = { true }): State<VpnInfo?> {
                 val idle = SystemClock.elapsedRealtime() - since > VPN_FAST_MS
                 // Erste Messung nach einer Pause: gleich noch einmal messen, erst dann steht die Datenrate fest
                 if (info.rxRate == null && (connected || info.source == VpnInfo.Source.SYSTEM)) { delay(1_000); continue }
-                delay(maxOf(interval, if (idle) 10_000L else if (fast) 0L else 5_000L))
-            }
+                val wait = when {
+                    // Ohne Verbindung gibt es nichts zu messen, und Änderungen meldet VPN Warden selbst. Ab und zu
+                    // trotzdem nachsehen: wird VPN Warden beendet, meldet es das nicht.
+                    !connected && info.pushes && stopObserving != null -> VPN_PUSH_CHECK_MS
+                    idle -> maxOf(interval, 10_000L)
+                    fast -> interval
+                    else -> maxOf(interval, 5_000L)
+                }
+                withTimeoutOrNull(wait) { changed.receive() }
+            } } finally { stopObserving?.invoke() }
         }
     }
 }
+
+private const val VPN_PUSH_CHECK_MS = 60_000L
 
 /** So lange nach dem Öffnen des Homescreens gilt der eingestellte Takt. */
 private const val VPN_FAST_MS = 60_000L

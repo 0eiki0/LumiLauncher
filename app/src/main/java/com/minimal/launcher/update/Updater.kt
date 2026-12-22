@@ -1,13 +1,17 @@
 package com.minimal.launcher.update
 
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -66,6 +71,9 @@ object Updater {
     /** Nach einem Fehler (z. B. offline) erst nach dieser Zeit erneut versuchen. */
     private const val RETRY_AFTER_ERROR_MS = 30 * 60 * 1000L
     @Volatile private var lastFailure = 0L
+    /** So lange muss der Bildschirm aus sein, bevor ein Update installiert wird. */
+    private const val SCREEN_OFF_DELAY_MS = 20_000L
+    private const val MAX_WAIT_SCREEN_OFF_MS = 24 * 60 * 60 * 1000L
     private const val MAX_APK_BYTES = 200L * 1024 * 1024
     private const val ACTION_STATUS = "de.lumilauncher.UPDATE_STATUS"
 
@@ -79,6 +87,9 @@ object Updater {
     /** Die Installation wurde abgelehnt: nicht von selbst wiederholen, nur noch darauf hinweisen. */
     var declined by mutableStateOf(false)
         private set
+
+    /** Nur für Tests. */
+    internal fun setStateForTest(s: UpdateState) { state = s }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
@@ -100,7 +111,8 @@ object Updater {
         }
         when (val s = state) {
             // Ein Umzug in die neue App braucht immer dich (Sicherung, neue App als Standard festlegen)
-            is UpdateState.Ready -> if (Prefs.autoUpdate && s.newPackage == null) install(s)
+            // Normalerweise bei ausgeschaltetem Bildschirm, siehe [installWhenScreenOff]. Klappt das lange nicht, dann jetzt.
+            is UpdateState.Ready -> if (Prefs.autoUpdate && s.newPackage == null && SystemClock.elapsedRealtime() - readySince > MAX_WAIT_SCREEN_OFF_MS) install(s)
             // Berechtigung wurde in den Einstellungen erteilt -> weitermachen
             is UpdateState.NeedsConfirmation -> if (s.permissionFor != null && canInstall()) {
                 install(UpdateState.Ready(s.release, s.permissionFor))
@@ -110,7 +122,7 @@ object Updater {
             }
             // Im Mobilfunk gefunden: laden, sobald WLAN da ist
             is UpdateState.Available -> if (Prefs.autoUpdate && waitingForWifi && job?.isActive != true && Power.cheapToPrefetch(app)) {
-                job = scope.launch { downloadNow(s.release) }
+                job = scope.launch { downloadNow(s.release); installWhenScreenOff() }
             } else if (Prefs.autoUpdate && !waitingForWifi && checkDue()) {
                 // Gefunden, aber nicht installiert: sonst fände der Launcher nie wieder ein Update, solange er läuft
                 check(auto = true)
@@ -154,7 +166,7 @@ object Updater {
             }
             val s = state
             if (auto && s is UpdateState.Available && !declined) {
-                if (Power.cheapToPrefetch(app)) downloadNow(s.release) else waitingForWifi = true
+                if (Power.cheapToPrefetch(app)) { downloadNow(s.release); installWhenScreenOff() } else waitingForWifi = true
             }
         }
     }
@@ -166,6 +178,43 @@ object Updater {
         job = scope.launch {
             downloadNow(release)
             (state as? UpdateState.Ready)?.takeIf { it.newPackage == null }?.let { withContext(Dispatchers.Main) { install(it) } }
+        }
+    }
+
+    @Volatile private var readySince = 0L
+    private var screenReceiver: BroadcastReceiver? = null
+    private var screenOffJob: Job? = null
+
+    /**
+     * Installiert das geladene Update, sobald der Bildschirm eine Weile aus ist: Android beendet Lumi dabei kurz.
+     * Nur solange ein Update bereitliegt, hört der Launcher auf das Ausschalten des Bildschirms.
+     */
+    internal suspend fun installWhenScreenOff() = withContext(Dispatchers.Main.immediate) {
+        if ((state as? UpdateState.Ready)?.newPackage != null || state !is UpdateState.Ready) return@withContext
+        readySince = SystemClock.elapsedRealtime()
+        // Wird Lumi vorher beendet, ist der Download weg. Dann beim nächsten Start gleich wieder suchen.
+        Prefs.lastUpdateCheck = 0
+        if (screenReceiver == null) {
+            val r = object : BroadcastReceiver() {
+                override fun onReceive(c: Context?, i: Intent?) = onScreenOff()
+            }
+            app.registerReceiver(r, IntentFilter(Intent.ACTION_SCREEN_OFF), Context.RECEIVER_NOT_EXPORTED)
+            screenReceiver = r
+        }
+        if (!screenOn()) onScreenOff()
+    }
+
+    private fun screenOn() = app.getSystemService(PowerManager::class.java).isInteractive
+
+    private fun onScreenOff() {
+        screenOffJob?.cancel()
+        screenOffJob = scope.launch(Dispatchers.Main) {
+            delay(SCREEN_OFF_DELAY_MS)
+            val s = state as? UpdateState.Ready
+            if (s != null && screenOn()) return@launch // gleich wieder eingeschaltet: beim nächsten Mal
+            screenReceiver?.let { app.unregisterReceiver(it) }
+            screenReceiver = null
+            if (s != null && Prefs.autoUpdate) install(s)
         }
     }
 
@@ -191,6 +240,7 @@ object Updater {
             return
         }
         state = UpdateState.Installing(ready.release)
+        Prefs.lastUpdateCheck = System.currentTimeMillis() // schlägt es fehl, nicht sofort noch einmal laden
         scope.launch {
             try {
                 val installer = app.packageManager.packageInstaller
@@ -235,8 +285,8 @@ object Updater {
                 val confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java) ?: return
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 if (release != null) state = UpdateState.NeedsConfirmation(release, confirm)
-                // Der Launcher ist im Vordergrund, daher darf er den Dialog direkt öffnen.
-                runCatching { context.startActivity(confirm) }
+                // Bei eingeschaltetem Bildschirm den Dialog direkt öffnen, sonst wartet der Hinweis auf dem Homescreen
+                if (screenOn()) runCatching { context.startActivity(confirm) }
             }
             PackageInstaller.STATUS_SUCCESS -> {
                 // Normalerweise wird der Prozess vorher beendet und neu gestartet – außer beim Umzug.

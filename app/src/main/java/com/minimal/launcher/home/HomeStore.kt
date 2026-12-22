@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.minimal.launcher.Prefs
 import com.minimal.launcher.apps.AppEntry
+import com.minimal.launcher.apps.AppRepository
 import java.io.File
 
 /** Hält die aktuelle Anordnung als Compose-State und speichert jede Änderung. */
@@ -72,8 +73,13 @@ object HomeStore {
     }
 
     fun update(change: (HomeLayout) -> HomeLayout) {
-        val next = change(layout).normalized(grid).compactPages()
+        val before = layout
+        val next = change(before).normalized(grid).compactPages()
         layout = next
+        if (next != before) {
+            val kept = next.appKeys().toSet()
+            before.appKeys().filter { it !in kept }.mapNotNull(ShortcutKey::parse).takeIf { it.isNotEmpty() }?.let(AppRepository::unpin)
+        }
         intact = true
         save(next)
     }

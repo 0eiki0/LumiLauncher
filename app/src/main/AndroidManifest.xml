@@ -69,6 +69,19 @@
             </intent-filter>
         </activity>
 
+        <!-- „Zum Startbildschirm hinzufügen“ aus anderen Apps -->
+        <activity
+            android:name=".apps.PinShortcutActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Launcher.Dialog">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".notifications.BadgeService"
             android:exported="true"

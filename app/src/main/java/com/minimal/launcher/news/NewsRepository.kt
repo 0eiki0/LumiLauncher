@@ -1,5 +1,9 @@
 package com.minimal.launcher.news
 
+import kotlinx.coroutines.Job
+import java.io.File
+import android.util.AtomicFile
+import android.content.Context
 import android.text.Html
 import android.util.Xml
 import com.minimal.launcher.Http
@@ -90,9 +94,46 @@ object NewsRepository {
     /** Nur für Tests. */
     internal fun setStateForTest(state: NewsState) { _state.value = state }
 
-    fun refresh(force: Boolean = false) {
+    private var file: AtomicFile? = null
+    private var restoring: Job? = null
+
+    /** Die zuletzt geladenen Beiträge wieder anzeigen, damit die Seite nach einem Neustart nicht leer ist. */
+    fun init(context: Context) {
+        file = AtomicFile(File(context.noBackupFilesDir, "news.json"))
+        restoring = scope.launch { restore() }
+    }
+
+    internal fun restore() {
+        val saved = runCatching { NewsJson.decode(file!!.readFully().decodeToString()) }.getOrNull() ?: return
+        val feeds = Prefs.feeds.filter { it.enabled }
+        val names = feeds.mapTo(HashSet()) { it.name }
+        // Andere Quellen als beim Speichern: anzeigen, aber gleich neu laden
+        val updatedAt = if (saved.feeds == feeds.map { it.url }) saved.updatedAt else 0
+        _state.update {
+            if (it.articles.isEmpty() && it.updatedAt == 0L) it.copy(articles = saved.articles.filter { a -> a.source in names }, updatedAt = updatedAt)
+            else it
+        }
+    }
+
+    internal fun save(articles: List<Article>, updatedAt: Long, feeds: List<Feed>) {
+        val f = file ?: return
+        runCatching {
+            val out = f.startWrite()
+            try {
+                out.write(NewsJson.encode(NewsJson.Saved(articles, updatedAt, feeds.map { it.url })).toByteArray())
+                f.finishWrite(out)
+            } catch (e: Exception) { f.failWrite(out); throw e }
+        }
+    }
+
+    fun refresh(force: Boolean = false, maxAgeMs: Long = MAX_AGE_MS) {
+        restoring?.takeIf { it.isActive }?.let { job ->
+            // Erst danach steht fest, ob überhaupt geladen werden muss
+            scope.launch { job.join(); refresh(force, maxAgeMs) }
+            return
+        }
         if (_state.value.loading) return
-        if (!force && !isStale()) return
+        if (!force && !isStale(maxAgeMs)) return
         _state.update { it.copy(loading = true) }
         scope.launch {
             val startedWith = generation.get()
@@ -112,6 +153,7 @@ object NewsRepository {
             _state.value = NewsState(articles, false, failed, if (allFailed) before.updatedAt else now)
             // Wurden währenddessen die Quellen geändert, fehlen die neuen noch
             if (generation.get() != startedWith) refresh(force = true)
+            else if (!allFailed) save(articles, now, feeds)
             NewsImages.trimDisk()
         }
     }
