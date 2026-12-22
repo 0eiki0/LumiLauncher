@@ -395,6 +395,15 @@ private fun LazyListScope.homePage() {
         }
     }
     item {
+        Card("Seiten") {
+            SwitchRow(
+                "Seitenpunkte ausblenden",
+                "Sie erscheinen beim Wischen und verschwinden nach einem Moment.",
+                Prefs.hidePageDots,
+            ) { Prefs.hidePageDots = it }
+        }
+    }
+    item {
         Card {
             Hint(
                 "Apps und Ordner verschiebst du direkt auf dem Homescreen: lange drücken und ziehen. " +

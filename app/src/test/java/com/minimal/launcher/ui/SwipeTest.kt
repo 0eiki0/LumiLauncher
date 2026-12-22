@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
@@ -94,6 +95,31 @@ class SwipeTest {
         compose.waitForIdle()
         // Seite 1 bleibt, Seite 2 behält "Zwei": Eins liegt jetzt neben Drei auf der dritten Seite
         assertEquals(AppItem(pages[0].key), HomeStore.layout.at(Loc.Page(2, 2, 3))?.item)
+    }
+
+    @Test
+    fun pageDotsHideAfterAMomentAndReturnWhenSwiping() {
+        fun dots() = compose.onNodeWithTag("page-dots", useUnmergedTree = true)
+        start(news = false)
+        compose.mainClock.advanceTimeBy(5_000)
+        dots().assertIsDisplayed() // ohne die Einstellung bleiben sie stehen
+        try {
+            Prefs.hidePageDots = true
+            compose.waitForIdle() // Einstellung übernehmen, erst dann läuft die Wartezeit
+            compose.mainClock.advanceTimeBy(5_000)
+            compose.waitForIdle()
+            dots().assertIsNotDisplayed()
+
+            compose.mainClock.autoAdvance = false
+            compose.onRoot().performTouchInput { swipeLeft() }
+            compose.mainClock.advanceTimeBy(1_000)
+            dots().assertIsDisplayed()
+            compose.mainClock.advanceTimeBy(5_000)
+            dots().assertIsNotDisplayed()
+        } finally {
+            Prefs.hidePageDots = false
+            compose.mainClock.autoAdvance = true
+        }
     }
 
     @Test
