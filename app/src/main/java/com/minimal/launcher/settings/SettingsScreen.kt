@@ -486,7 +486,11 @@ private fun LazyListScope.weatherPage() {
     item { Card("Aktualisierung") { WeatherIntervalSettings() } }
     item {
         Card("Anzeige") {
-            SwitchRow("Vorhersage für die nächsten Tage", null, Prefs.showForecast) { Prefs.showForecast = it }
+            SwitchRow(
+                "Vorhersage direkt auf dem Homescreen",
+                "Braucht Platz: meist 3 Zeilen unter „Homescreen → Uhr & Wetter“. Sonst einfach auf das Wetter tippen.",
+                Prefs.showForecast,
+            ) { Prefs.showForecast = it }
             SwitchRow("Fahrenheit statt Celsius", null, Prefs.fahrenheit) {
                 Prefs.fahrenheit = it
                 WeatherRepository.refresh(force = true)
