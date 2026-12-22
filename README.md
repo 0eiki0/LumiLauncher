@@ -40,7 +40,7 @@ Ein minimalistischer Android-Launcher für das Pixel 10 (Android 13 oder neuer),
 | Im Drawer lange drücken und ziehen | Drawer schließt sich, App an beliebige Stelle, in einen Ordner oder ins Dock legen |
 | Auf die Uhr tippen | Wecker |
 | Auf das Datum tippen | Kalender |
-| Auf das Wetter tippen | Wetter aktualisieren |
+| Auf das Wetter tippen | 5-Tage-Vorhersage zeigen und Wetter aktualisieren |
 
 ## Installation
 

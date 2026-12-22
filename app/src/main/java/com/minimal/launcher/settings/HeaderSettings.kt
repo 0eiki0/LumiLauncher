@@ -89,7 +89,7 @@ internal fun WeatherAppearanceSettings() {
     WeatherSideChooser()
     FontScaleSlider(Prefs.weatherScale) { Prefs.weatherScale = it }
     WallpaperPreview(alignEnd = !Prefs.weatherLeft) {
-        WeatherWidget(compact = true, forecast = false, alignEnd = !Prefs.weatherLeft, scale = Prefs.weatherScale / 100f)
+        WeatherWidget(compact = true, forecast = false, alignEnd = !Prefs.weatherLeft, scale = Prefs.weatherScale / 100f, detailsOnTap = false)
     }
 }
 
