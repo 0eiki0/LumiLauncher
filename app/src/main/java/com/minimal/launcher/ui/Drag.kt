@@ -127,7 +127,7 @@ class DragController(
         if (overlay) onOverlayDragFinished()
     }
 
-    private fun isVisible(key: String) = AppRepository.apps.value.any { it.key == key }
+    private fun isVisible(key: String) = AppRepository.apps.value.any { it.key == key } || AppRepository.pinned.value.any { it.key == key }
 
     private fun clear() {
         state.item = null

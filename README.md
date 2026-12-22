@@ -10,6 +10,8 @@ Ein minimalistischer Android-Launcher für das Pixel 10 (Android 13 oder neuer),
 - **Dock:** 0 bis 6 Plätze, auf allen Seiten gleich.
 - **Ordner:** App auf App ziehen ergibt einen Ordner. Ordner lassen sich umbenennen (im geöffneten Ordner auf den Namen tippen), sortieren und auflösen.
 - **Drag & Drop:** lange drücken und ziehen. An den Bildschirmrand ziehen wechselt die Seite. Am rechten Rand der letzten Seite entsteht eine neue Seite, und leere Seiten verschwinden automatisch. Nach oben auf „Entfernen“ ziehen nimmt eine App vom Homescreen.
+- **Verknüpfungen:** „Zum Startbildschirm hinzufügen“ aus anderen Apps, z. B. eine Webseite aus Chrome. Sie lassen sich wie Apps verschieben, umbenennen und in Ordner legen. Dafür muss Lumi der Standard-Launcher sein.
+- **Notfall-Startseite:** Stürzt Lumi mehrmals hintereinander ab, startet es ohne Widgets. Hilft das nicht, erscheint eine einfache Seite mit App-Liste, Update und Absturzbericht.
 - **Import aus Lawnchair:** übernimmt Seiten, Positionen, Lücken, Ordner, Dock und Rastergröße aus einer `.lawnchairbackup`-Datei.
 - **Wetter-Widget:** aktuelle Temperatur, Zustand, gefühlte Temperatur und eine 5-Tage-Vorhersage. Die Daten kommen von Open-Meteo (kostenlos, ohne Konto). Als Ort dient entweder ein fest gewählter Ort oder der ungefähre Standort.
 - **Echte Android-Widgets:** jedes installierte Widget lässt sich hinzufügen, z. B. Kalender, Google-Wetter oder Musik. Im Bearbeiten-Modus kannst du Widgets verschieben, in der Höhe ändern und entfernen.
@@ -21,7 +23,7 @@ Ein minimalistischer Android-Launcher für das Pixel 10 (Android 13 oder neuer),
 - **App-Drawer:** nach oben wischen zeigt alle Apps, mit lokaler Suche (keine Google-Suche). Enter startet den ersten Treffer. Apps lassen sich direkt aus dem Drawer auf den Homescreen ziehen.
 - **VPN-Anzeige:** im Kopfbereich gegenüber vom Wetter, die Uhr steht in der Mitte. Mit [VPN Warden](https://github.com/0eiki0/VPN-Warden) zeigt sie Status (Geschützt, Teilweise geschützt, Verbinde, Internet gesperrt, Nicht verbunden), Verbindung, Netz und Datenrate des Tunnels; dafür einmal unter *Lumi-Einstellungen → VPN-Anzeige* den Zugriff erlauben. Ohne VPN Warden nur, ob irgendein VPN aktiv ist, und die Datenrate des ganzen Geräts. Tippen öffnet VPN Warden.
 - **Wetter:** links oder rechts, Schriftgröße 80–160 % (*Lumi-Einstellungen → Wetter → Darstellung*). Die VPN-Anzeige hat einen eigenen Regler.
-- **Aktualisierung einstellbar:** Wetter alle 15 min bis 3 h, Standort fürs Wetter jedes Mal oder höchstens alle 30 min bis 6 h, VPN-Anzeige alle 1 bis 10 Sekunden.
+- **Aktualisierung einstellbar:** Wetter alle 15 min bis 3 h, Standort fürs Wetter jedes Mal oder höchstens alle 30 min bis 6 h, VPN-Anzeige alle 1 bis 10 Sekunden (nach 15 Sekunden auf dem Homescreen seltener).
 - **Benachrichtigungen am Icon:** ein Punkt oder die Anzahl offener Benachrichtigungen, auch an Ordnern (Summe). Farbe und Stil einstellbar unter *Lumi-Einstellungen → App-Symbole* (Farbe des App-Icons, Systemfarbe, Vorgaben oder eigene Farbe). Braucht einmalig den Benachrichtigungszugriff. Bei nicht aus dem Play Store installierten Apps verlangt Android vorher unter *App-Info → ⋮ → Eingeschränkte Einstellungen zulassen* eine Freigabe.
 - **Apps umbenennen:** lange auf eine App drücken → „Umbenennen“. Der eigene Name gilt überall (Homescreen, Ordner, Drawer, Suche); „Zurücksetzen“ stellt den Originalnamen wieder her. Eigene Namen aus Lawnchair werden beim Import übernommen.
 
@@ -57,7 +59,7 @@ Zurück zum Pixel Launcher geht es jederzeit unter *Einstellungen → Apps → S
 
 ## Automatische Updates
 
-LumiLauncher prüft alle 6 Stunden die [GitHub-Releases](https://github.com/0eiki0/LumiLauncher/releases) und installiert eine neuere Version, sobald du auf dem Homescreen bist. Ein- und ausschalten lässt sich das unter *Lumi-Einstellungen → Updates*. Dort kannst du auch von Hand nach Updates suchen.
+LumiLauncher prüft alle 6 Stunden die [GitHub-Releases](https://github.com/0eiki0/LumiLauncher/releases) und lädt eine neuere Version, sobald du auf dem Homescreen bist, und installiert sie, wenn der Bildschirm aus ist (spätestens nach einem Tag auf dem Homescreen). Ein- und ausschalten lässt sich das unter *Lumi-Einstellungen → Updates*. Dort kannst du auch von Hand nach Updates suchen.
 
 - Einmalig braucht LumiLauncher die Berechtigung **„Unbekannte Apps installieren“**.
 - Das **erste** Update musst du einmal bestätigen. Danach ist LumiLauncher selbst als installierende App eingetragen, und Android installiert weitere Updates ohne Nachfrage.

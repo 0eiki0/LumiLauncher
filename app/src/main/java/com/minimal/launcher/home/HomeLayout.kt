@@ -11,6 +11,26 @@ data class AppItem(val key: String) : HomeItem {
     override val id: String get() = "app:$key"
 }
 
+/**
+ * Angeheftete Verknüpfungen (z. B. eine Webseite aus Chrome) liegen wie Apps auf dem Homescreen, nur mit einem
+ * eigenen Schlüssel: "paket/~shortcut~kennung#benutzer". Paket und Benutzer stehen an derselben Stelle wie bei Apps.
+ */
+data class ShortcutKey(val packageName: String, val id: String, val serial: Long) {
+    override fun toString() = "$packageName/$MARK$id#$serial"
+
+    companion object {
+        private const val MARK = "~shortcut~"
+
+        /** null: [key] gehört zu einer gewöhnlichen App. */
+        fun parse(key: String): ShortcutKey? {
+            val rest = key.substringAfter('/', "")
+            if (!rest.startsWith(MARK)) return null
+            val serial = key.substringAfterLast('#', "").toLongOrNull() ?: return null
+            return ShortcutKey(key.substringBefore('/'), rest.removePrefix(MARK).substringBeforeLast('#'), serial)
+        }
+    }
+}
+
 data class FolderItem(override val id: String, val name: String, val apps: List<String>) : HomeItem
 
 sealed interface Loc {
@@ -243,7 +263,7 @@ data class HomeLayout(val items: List<Placed> = emptyList(), val pageCount: Int 
 fun findRenamedApps(stored: Collection<String>, available: Collection<String>): Map<String, String> {
     fun owner(key: String) = key.substringBefore('/') to key.substringAfterLast('#')
     val present = available.toSet()
-    val missing = stored.filter { it !in present }
+    val missing = stored.filter { it !in present && ShortcutKey.parse(it) == null }
     if (missing.isEmpty()) return emptyMap()
     val byOwner = present.groupBy(::owner)
     return missing.mapNotNull { old -> byOwner[owner(old)]?.singleOrNull()?.let { old to it } }.toMap()

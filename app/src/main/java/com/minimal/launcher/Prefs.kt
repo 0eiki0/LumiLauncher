@@ -59,6 +59,8 @@ object Prefs {
 
     // Updates
     var autoUpdate by boolPref("auto_update", true)
+    /** Wann die News-Seite zuletzt offen war, siehe [NewsRepository.worthPrefetching]. */
+    var newsLastOpened by longPref("news_last_opened", 0L)
     var lastUpdateCheck by longPref("last_update_check", 0L)
 
     // Wetter

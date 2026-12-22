@@ -60,6 +60,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.minimal.launcher.CrashGuard
+import com.minimal.launcher.MainActivity
 import com.minimal.launcher.Prefs
 import com.minimal.launcher.apps.AppEntry
 import com.minimal.launcher.apps.AppRepository
@@ -76,6 +78,12 @@ class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (CrashGuard.emergency) {
+            // Hier fehlt die Grundlage (nichts geladen), siehe LauncherApp
+            startActivity(android.content.Intent(this, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            finish()
+            return
+        }
         val section = intent.getStringExtra(EXTRA_SECTION)
         setContent {
             SettingsTheme {

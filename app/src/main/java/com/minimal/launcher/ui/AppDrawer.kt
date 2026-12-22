@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -28,10 +29,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
@@ -46,8 +47,9 @@ import com.minimal.launcher.apps.AppRepository
 import com.minimal.launcher.home.HomeStore
 
 @Composable
-fun AppDrawer(apps: List<AppEntry>, drag: DragController, onClose: () -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
+fun AppDrawer(apps: List<AppEntry>, drag: DragController, open: Boolean, onClose: () -> Unit) {
+    var query by remember { mutableStateOf("") }
+    val gridState = rememberLazyGridState()
     val close by rememberUpdatedState(onClose)
     val threshold = with(LocalDensity.current) { 80.dp.toPx() }
     val connection = remember { SwipeConnection(threshold, onUp = {}, onDown = { close() }) }
@@ -63,6 +65,13 @@ fun AppDrawer(apps: List<AppEntry>, drag: DragController, onClose: () -> Unit) {
     val focusManager = LocalFocusManager.current
     LaunchedEffect(drag.state.active) {
         if (drag.state.active) { keyboard?.hide(); focusManager.clearFocus() }
+    }
+    // Geschlossen bleibt die Übersicht aufgebaut: für das nächste Öffnen zurücksetzen
+    LaunchedEffect(open) {
+        if (open) return@LaunchedEffect
+        focusManager.clearFocus()
+        query = ""
+        gridState.scrollToItem(0)
     }
 
     Column(
@@ -113,11 +122,12 @@ fun AppDrawer(apps: List<AppEntry>, drag: DragController, onClose: () -> Unit) {
             keyboardActions = KeyboardActions(onGo = {
                 visible.firstOrNull()?.let { AppRepository.launch(it); close() }
             }),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().focusProperties { canFocus = open },
         )
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(Prefs.columns),
+            state = gridState,
             contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
             modifier = Modifier.weight(1f).nestedScroll(connection),
         ) {

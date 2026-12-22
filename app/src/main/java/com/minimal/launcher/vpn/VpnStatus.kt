@@ -2,6 +2,7 @@ package com.minimal.launcher.vpn
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.TrafficStats
@@ -29,6 +30,10 @@ data class VpnInfo(
     /** Zeitpunkt des letzten WireGuard-Handshakes (ms seit 1970, 0 = keiner). */
     val handshake: Long = 0,
     val error: String? = null,
+    /** VPN Warden meldet Änderungen von selbst, siehe [VpnStatus.observe]. */
+    val pushes: Boolean = false,
+    /** false im Energiesparmodus: dann wird die Datenrate nicht gemessen. */
+    val showRate: Boolean = true,
 ) {
     enum class Source { WARDEN, SYSTEM }
 }
@@ -62,6 +67,21 @@ object VpnStatus {
         return system(context)
     }
 
+    /**
+     * Ruft [onChange] auf, sobald VPN Warden eine Änderung meldet (in einem beliebigen Thread).
+     * Gibt die Funktion zum Abmelden zurück, null = nicht möglich.
+     */
+    fun observe(context: Context, onChange: () -> Unit): (() -> Unit)? {
+        if (!hasPermission(context)) return null
+        val observer = object : ContentObserver(null) {
+            override fun onChange(selfChange: Boolean) = onChange()
+        }
+        return runCatching {
+            context.contentResolver.registerContentObserver(STATUS_URI, true, observer)
+            return { context.contentResolver.unregisterContentObserver(observer) }
+        }.getOrNull()
+    }
+
     /** Antwort von VPN Warden auswerten (null = unbrauchbar). */
     internal fun parse(b: Bundle?): VpnInfo? {
         if (b == null || b.getInt("version", 0) < 1) return null
@@ -85,6 +105,7 @@ object VpnStatus {
             txTotal = b.getLong("tx"),
             handshake = b.getLong("handshake"),
             error = b.getString("error")?.takeIf { it.isNotBlank() },
+            pushes = b.getBoolean("push"),
         )
     }
 

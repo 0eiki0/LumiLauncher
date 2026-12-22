@@ -68,6 +68,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -349,6 +350,8 @@ private fun HomeItemView(
     val anchor = remember { MenuAnchor() }
     val current by rememberUpdatedState(placed)
     val iconPx = with(density) { iconSize.toPx() }
+    val topPx = with(density) { 4.dp.toPx() }
+    val view = LocalView.current
 
     Column(
         Modifier
@@ -362,7 +365,7 @@ private fun HomeItemView(
                 key = item.id to placed.loc,
                 onTap = {
                     when (item) {
-                        is AppItem -> app?.let(AppRepository::launch)
+                        is AppItem -> app?.let { AppRepository.launch(it, anchor.launchOrigin(view, iconPx, topPx)) }
                         is FolderItem -> onOpenFolder(item.id)
                     }
                 },
@@ -404,14 +407,14 @@ private fun HomeItemView(
                     val shortcuts = remember { AppRepository.shortcuts(app!!) }
                     if (shortcuts.isNotEmpty()) {
                         shortcuts.forEach { s ->
-                            GlassItem((s.shortLabel ?: s.longLabel ?: "").toString()) { dismiss(); AppRepository.startShortcut(s) }
+                            GlassItem((s.shortLabel ?: s.longLabel ?: "").toString()) { dismiss(); AppRepository.startShortcut(s, anchor.launchOrigin(view, iconPx, topPx)) }
                         }
                         GlassDivider()
                     }
                     MenuItem("Umbenennen") { dismiss(); Dialogs.rename = app }
                     MenuItem("Vom Homescreen entfernen") { dismiss(); HomeStore.update { it.removeAt(placed.loc) } }
                     MenuItem("App-Info") { dismiss(); AppRepository.openAppInfo(app!!) }
-                    MenuItem("Deinstallieren") { dismiss(); AppRepository.uninstall(app!!) }
+                    if (app!!.shortcutId == null) MenuItem("Deinstallieren") { dismiss(); AppRepository.uninstall(app) }
                 }
                 is FolderItem -> {
                     MenuItem("Öffnen") { dismiss(); onOpenFolder(item.id) }

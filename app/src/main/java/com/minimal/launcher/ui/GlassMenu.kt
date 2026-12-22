@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
 import kotlinx.coroutines.flow.drop
 import com.minimal.launcher.Prefs
+import com.minimal.launcher.apps.LaunchOrigin
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.view.WindowManager
@@ -60,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import android.app.Dialog
 import android.content.Context
 import android.content.ContextWrapper
+import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import androidx.activity.ComponentActivity
@@ -83,6 +85,15 @@ class MenuAnchor {
     private var coords: LayoutCoordinates? = null
     fun update(c: LayoutCoordinates) { coords = c }
     val bounds: Rect get() = coords?.takeIf { it.isAttached }?.boundsInWindow() ?: Rect.Zero
+
+    /** Das Symbol selbst: [iconPx] breit, waagerecht mittig, [topPx] unter dem oberen Rand des Elements. */
+    fun launchOrigin(view: View, iconPx: Float, topPx: Float): LaunchOrigin? {
+        val b = bounds
+        if (b.width <= 0f) return null
+        val left = b.center.x - iconPx / 2
+        val top = b.top + topPx
+        return LaunchOrigin(view, android.graphics.Rect(left.toInt(), top.toInt(), (left + iconPx).toInt(), (top + iconPx).toInt()))
+    }
 }
 
 val GlassShape = RoundedCornerShape(24.dp)

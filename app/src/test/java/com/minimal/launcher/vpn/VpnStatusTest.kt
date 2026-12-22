@@ -63,4 +63,36 @@ class VpnStatusTest {
         assertEquals("120 kB", formatBytes(120_000))
         assertEquals("2 h 5 min", formatDuration(125 * 60_000L))
     }
+
+    @Test
+    fun hearsAboutChanges() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        assertNull("ohne Berechtigung", VpnStatus.observe(app) {})
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(VpnStatus.PERMISSION)
+        var calls = 0
+        val stop = VpnStatus.observe(app) { calls++ }!!
+        val uri = android.net.Uri.parse("content://de.vpnwaechter.status")
+        app.contentResolver.notifyChange(uri, null)
+        assertEquals(1, calls)
+        stop()
+        app.contentResolver.notifyChange(uri, null)
+        assertEquals(1, calls)
+        // Ältere Versionen von VPN Warden melden nichts: weiter regelmäßig fragen
+        val old = Bundle().apply { putInt("version", 1); putString("state", "disconnected") }
+        assertEquals(false, VpnStatus.parse(old)!!.pushes)
+        assertEquals(true, VpnStatus.parse(old.apply { putBoolean("push", true) })!!.pushes)
+    }
+
+    @Test
+    fun asksLessOftenWhenPossible() {
+        fun wait(connected: Boolean = true, saving: Boolean = false, idle: Boolean = false, pushes: Boolean = true) =
+            com.minimal.launcher.ui.vpnWaitMs(connected, saving, idle, pushes, interval = 2_000)
+        assertEquals(2_000L, wait())
+        assertEquals(15_000L, wait(idle = true))
+        assertEquals(60_000L, wait(connected = false))
+        assertEquals(60_000L, wait(saving = true))
+        // Ohne Meldungen von VPN Warden muss Lumi öfter nachsehen
+        assertEquals(5_000L, wait(connected = false, pushes = false))
+        assertEquals(15_000L, wait(saving = true, pushes = false))
+    }
 }

@@ -43,7 +43,7 @@ object Badges {
     }
 
     fun countFor(app: AppEntry?): Int =
-        app?.let { counts["${it.packageName}#${it.key.substringAfterLast('#')}"] } ?: 0
+        app?.takeIf { it.shortcutId == null }?.let { counts["${it.packageName}#${it.key.substringAfterLast('#')}"] } ?: 0
 
     fun component(context: Context) = ComponentName(context, BadgeService::class.java)
 

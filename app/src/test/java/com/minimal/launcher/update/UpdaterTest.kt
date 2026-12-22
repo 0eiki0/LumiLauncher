@@ -1,5 +1,6 @@
 package com.minimal.launcher.update
 
+import org.robolectric.Shadows.shadowOf
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,5 +39,33 @@ class UpdaterTest {
         assertEquals("Neu: Ordner", r.notes)
         assertNull(Updater.parseRelease(JSONObject("""{"tag_name":"v2","assets":[]}""")))
         assertNull(Updater.parseRelease(JSONObject("""{"tag_name":"v2","prerelease":true,"assets":[{"name":"a.apk","browser_download_url":"u"}]}""")))
+    }
+
+    /** Ein geladenes Update wartet, bis der Bildschirm eine Weile aus ist. */
+    @Test
+    fun installsOnlyWithScreenOff() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val power = shadowOf(app.getSystemService(android.os.PowerManager::class.java))
+        val main = shadowOf(android.os.Looper.getMainLooper())
+        fun screen(on: Boolean) {
+            power.turnScreenOn(on)
+            if (!on) app.sendBroadcast(android.content.Intent(android.content.Intent.ACTION_SCREEN_OFF))
+            main.idle()
+        }
+        val ready = UpdateState.Ready(Release("9.9", "9.9", "u", 1, ""), java.io.File("x.apk"))
+        power.turnScreenOn(true)
+        Updater.setStateForTest(ready)
+        kotlinx.coroutines.runBlocking { Updater.installWhenScreenOff() }
+        Updater.onHomeVisible()
+        assertEquals(ready, Updater.state)
+        // Kurz aus und wieder an
+        screen(false); screen(true)
+        main.idleFor(java.time.Duration.ofSeconds(30))
+        assertEquals(ready, Updater.state)
+        screen(false)
+        main.idleFor(java.time.Duration.ofSeconds(30))
+        // Im Test fehlt die Berechtigung zum Installieren, der Versuch endet deshalb hier
+        assertTrue(Updater.state is UpdateState.NeedsConfirmation)
+        Updater.setStateForTest(UpdateState.Idle)
     }
 }

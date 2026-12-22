@@ -163,4 +163,13 @@ class HomeLayoutTest {
         val present = Placed(AppItem("duo/.C#0"), Loc.Dock(1))
         assertEquals(listOf(present), HomeLayout(listOf(old, present, newer)).replaceKeys(renamed).items)
     }
+
+    /** Verknüpfungen verhalten sich wie Apps, werden aber nie für eine umbenannte App gehalten. */
+    @Test
+    fun shortcutKeys() {
+        val k = ShortcutKey("com.android.chrome", "https://a.de/#x/y", 10)
+        assertEquals(k, ShortcutKey.parse(k.toString()))
+        assertEquals(null, ShortcutKey.parse("com.android.chrome/.Main#0"))
+        assertEquals(emptyMap<String, String>(), findRenamedApps(listOf(k.toString()), listOf("com.android.chrome/.Main#10")))
+    }
 }
