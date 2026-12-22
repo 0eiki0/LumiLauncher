@@ -1,5 +1,9 @@
 package com.minimal.launcher.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.testTag
 import com.minimal.launcher.vpn.VpnInfo
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.State
@@ -245,12 +249,28 @@ fun Dock(
     }
 }
 
+/** [moving]: Es wird gerade gewischt oder etwas verschoben. Dann sind die Punkte immer zu sehen. */
 @Composable
-fun PageIndicator(count: Int, currentPage: () -> Int) {
+fun PageIndicator(count: Int, currentPage: () -> Int, moving: () -> Boolean) {
     if (count <= 1) return
     val current = currentPage()
+    val keep = !Prefs.hidePageDots || moving()
+    val alpha = remember { Animatable(1f) }
+    LaunchedEffect(keep, count) {
+        alpha.animateTo(1f, tween(120))
+        if (keep) return@LaunchedEffect
+        delay(PAGE_DOTS_MS)
+        alpha.animateTo(0f, tween(400))
+    }
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 10.dp),
+        Modifier
+            // Der Platz bleibt frei, damit das Dock nicht springt
+            .layout { measurable, constraints ->
+                val p = measurable.measure(constraints)
+                layout(p.width, p.height) { if (alpha.value > 0f) p.placeWithLayer(0, 0) { this.alpha = alpha.value } }
+            }
+            .testTag("page-dots")
+            .fillMaxWidth().padding(bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
     ) {
         repeat(count) { i ->
@@ -261,6 +281,9 @@ fun PageIndicator(count: Int, currentPage: () -> Int) {
         }
     }
 }
+
+/** So lange bleiben die Seitenpunkte nach dem Wischen stehen, wenn sie sich ausblenden sollen. */
+private const val PAGE_DOTS_MS = 1_500L
 
 // Eigene Funktionen, damit beim Ziehen nur die Markierung neu gezeichnet wird und nicht das ganze Raster.
 @Composable

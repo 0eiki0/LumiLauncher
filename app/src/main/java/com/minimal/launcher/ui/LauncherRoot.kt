@@ -256,7 +256,11 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 10.dp),
             ) {
-                PageIndicator(count = layout.pageCount, currentPage = { pagerState.currentPage - offset })
+                PageIndicator(
+                    count = layout.pageCount,
+                    currentPage = { pagerState.currentPage - offset },
+                    moving = { pagerState.isScrollInProgress || dragState.active },
+                )
                 Dock(layout.dockItems, appsByKey, drag, geometry, onOpenFolder = { openFolder = it })
             }
 

@@ -42,6 +42,8 @@ object Prefs {
     var homeLayoutJson by stringPref("home_layout", "")
     var iconSizeDp by intPref("icon_size", 56, 20..200)
     var showLabels by boolPref("labels", true)
+    /** Seitenpunkte nur beim Wischen zeigen und danach ausblenden. */
+    var hidePageDots by boolPref("hide_page_dots", false)
     var monochromeIcons by boolPref("mono", false)
     var showClock by boolPref("clock", true)
     /** 0 = aus, 1 = Punkt, 2 = Zahl */
