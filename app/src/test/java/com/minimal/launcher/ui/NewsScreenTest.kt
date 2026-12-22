@@ -101,7 +101,16 @@ class NewsScreenTest {
             compose.onRoot().captureRoboImage(File(dir, "news.png").path)
         }
 
-        // Seite verlassen und wieder öffnen: alles Gesehene ist weg.
+        // Nur kurz vorbeigewischt: alles bleibt neu, auch bei mehreren kurzen Besuchen
+        repeat(3) {
+            compose.mainClock.advanceTimeBy(2_000)
+            visible = false; compose.waitForIdle()
+            visible = true; compose.waitForIdle()
+        }
+        compose.onNodeWithText("Beispielmeldung Nummer 1", substring = true).assertExists()
+
+        // Lange genug angesehen, Seite verlassen und wieder öffnen: alles Gesehene ist weg.
+        compose.mainClock.advanceTimeBy(6_000)
         visible = false; compose.waitForIdle()
         visible = true; compose.waitForIdle()
         compose.onNodeWithText("Du bist auf dem neuesten Stand").assertExists()

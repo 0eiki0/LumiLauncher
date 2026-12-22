@@ -90,6 +90,8 @@ object Prefs {
     var newsOnlyUnseen by boolPref("news_only_unseen", true)
     var newsImages by boolPref("news_images", true)
     /** Beiträge im Vollbild direkt aus dem Launcher öffnen statt in der Browser-App */
+    /** So viele Sekunden muss die News-Seite offen sein, bevor Beiträge als gesehen zählen (0 = sofort). */
+    var newsSeenAfterSec by intPref("news_seen_after", 5)
     var newsInSheet by boolPref("news_sheet", true)
     /** Unschärfe des Hintergrunds auf der News-Seite, 0–100 */
     var newsBlur by intPref("news_blur", 50)
