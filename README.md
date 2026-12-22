@@ -15,7 +15,7 @@ Ein minimalistischer Android-Launcher für das Pixel 10 (Android 13 oder neuer),
 - **News-Seite ganz links:** Schlagzeilen aus RSS-/Atom-Feeds, nach Zeit sortiert, mit Filter nach Quelle. Zum Aktualisieren nach unten ziehen. Voreingestellt sind Tagesschau, SPIEGEL und heise. Weitere Vorschläge sind ZEIT, FAZ, SZ, golem, t3n und BBC, und eigene Feed-URLs sind möglich.
   - **Neu / Alle:** Standardmäßig zeigt die Seite nur Beiträge, die du noch nicht gesehen hast. Als gesehen gilt ein Beitrag, der beim Verlassen der Seite auf dem Bildschirm war, oder den du geöffnet hast. Mit „Alle“ siehst du wieder alles, gelesene Beiträge sind dann abgeblendet.
   - **Titelbilder:** aus den Feeds (media:thumbnail, enclosure oder erstes Bild im Inhalt), der neueste Beitrag mit Bild erscheint groß.
-  - **Lesen im Fenster:** Beiträge öffnen sich als Fenster über dem Launcher (Chrome Custom Tab, nach oben ziehbar). Ohne Chrome oder wenn abgeschaltet, öffnet sich der normale Browser.
+  - **Lesen im Vollbild:** Beiträge öffnen sich im Vollbild direkt aus dem Launcher (Chrome Custom Tab), Zurück oder ✕ führt wieder zu den News. Ohne Chrome oder wenn abgeschaltet, öffnet sich der normale Browser.
   - **Unschärfe:** wie stark das Hintergrundbild hinter der News-Seite und hinter Menüs/Ordnern weichgezeichnet wird, ist unter *Lumi-Einstellungen* einstellbar.
 - **App-Drawer:** nach oben wischen zeigt alle Apps, mit lokaler Suche (keine Google-Suche). Enter startet den ersten Treffer. Apps lassen sich direkt aus dem Drawer auf den Homescreen ziehen.
 - **VPN-Anzeige:** im Kopfbereich gegenüber vom Wetter, die Uhr steht in der Mitte. Mit [VPN Warden](https://github.com/0eiki0/VPN-Warden) zeigt sie Status (Geschützt, Teilweise geschützt, Verbinde, Internet gesperrt, Nicht verbunden), Verbindung, Netz und Datenrate des Tunnels; dafür einmal unter *Lumi-Einstellungen → VPN-Anzeige* den Zugriff erlauben. Ohne VPN Warden nur, ob irgendein VPN aktiv ist, und die Datenrate des ganzen Geräts. Tippen öffnet VPN Warden.
@@ -112,7 +112,7 @@ app/src/main/java/com/minimal/launcher/
   apps/AppRepository.kt    installierte Apps, Icons, Shortcuts
   home/                    Raster-Modell (Seiten, Dock, Ordner), Speicherung, Lawnchair-Import
   weather/                 Open-Meteo-Wetter, Ortssuche, Standort
-  news/                    RSS-/Atom-Parser, Feeds, Titelbilder, Gesehen-Liste, Lese-Fenster
+  news/                    RSS-/Atom-Parser, Feeds, Titelbilder, Gesehen-Liste, Lese-Ansicht
   widgets/                 Android-Widget-Host (AppWidgetHost)
   ui/                      Homescreen, Drawer, News, Wetter, VPN-Anzeige, Widgets
   vpn/                     VPN-Status (VPN Warden oder Android) und Datenrate

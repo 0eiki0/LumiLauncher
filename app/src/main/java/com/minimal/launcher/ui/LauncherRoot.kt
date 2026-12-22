@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.minimal.launcher.CrashGuard
 import com.minimal.launcher.Prefs
 import com.minimal.launcher.apps.AppEntry
 import com.minimal.launcher.apps.AppRepository
@@ -273,7 +274,7 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
                 FolderOverlay(openFolder?.let { layout.findFolder(it) }, appsByKey, drag, onClose = { openFolder = null })
             }
 
-            if (!drawerOpen && openFolder == null && !dragState.active) { UpdateChip(); MigrationChip() }
+            if (!drawerOpen && openFolder == null && !dragState.active) { if (CrashGuard.widgetsPaused) WidgetsPausedChip() else { UpdateChip(); MigrationChip() } }
             if (dragState.active) RemoveZone(dragState, geometry)
             DragOverlay(dragState, appsByKey)
         }

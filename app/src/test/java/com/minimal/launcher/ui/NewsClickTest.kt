@@ -69,14 +69,15 @@ class NewsClickTest {
     }
 
     @Test
-    fun clickOpensSheetWithCustomTabs() {
+    fun clickOpensFullscreenCustomTab() {
         setUp(withBrowser = true)
         compose.onNodeWithText("Erste Meldung").performClick()
         compose.waitForIdle()
-        val started = shadowOf(compose.activity).nextStartedActivityForResult
+        val started = shadowOf(compose.activity).nextStartedActivity
         assertNotNull(started)
-        // Wirklich das Lese-Fenster (Custom Tab) und nicht der normale Browser
-        org.junit.Assert.assertEquals(ArticleViewer.REQUEST_CODE, started.requestCode)
-        org.junit.Assert.assertTrue(started.intent.hasExtra("android.support.customtabs.extra.SESSION"))
+        // Direkt aus dem Launcher (Custom Tab) und nicht in der Browser-App …
+        org.junit.Assert.assertTrue(started.hasExtra("android.support.customtabs.extra.SESSION"))
+        // … und ohne Höhenangabe, sonst zeigt Chrome nur ein Fenster unterhalb der Statusleiste
+        org.junit.Assert.assertFalse(started.hasExtra(androidx.browser.customtabs.CustomTabsIntent.EXTRA_INITIAL_ACTIVITY_HEIGHT_PX))
     }
 }

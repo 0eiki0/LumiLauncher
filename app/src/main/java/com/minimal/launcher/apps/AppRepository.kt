@@ -5,6 +5,7 @@ import com.minimal.launcher.ui.IconColors
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.async
@@ -29,6 +30,7 @@ import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.minimal.launcher.Prefs
 import com.minimal.launcher.home.HomeStore
@@ -70,12 +72,18 @@ object AppRepository {
      * Wird nur innerhalb von [loadMutex] geändert.
      */
     private val iconCache = java.util.concurrent.ConcurrentHashMap<String, ImageBitmap>()
-    private var iconCacheMono: Boolean? = null
+    private var iconCacheStyle: String? = null
+    private lateinit var iconStore: IconStore
 
     /** Immer nur ein Ladevorgang, sonst könnte ein älterer eine neuere Liste oder neue Icons überschreiben. */
     private val loadMutex = Mutex()
-    /** Geänderte Pakete (mit Benutzer), deren Icons vor dem nächsten Laden zu verwerfen sind. */
-    private val dirty = java.util.concurrent.ConcurrentLinkedQueue<(String) -> Boolean>()
+    /** Was seit dem letzten Laden passiert ist. Wird erst entfernt, wenn die neue Liste steht. */
+    private val changes = java.util.concurrent.ConcurrentLinkedQueue<Change>()
+
+    /** [packageName] null: alles neu einlesen. */
+    private class Change(val packageName: String?, val user: UserHandle?, val redraw: Boolean) {
+        fun matches(e: AppEntry) = e.packageName == packageName && e.user == user
+    }
 
     private val _apps = MutableStateFlow<List<AppEntry>>(emptyList())
     val apps: StateFlow<List<AppEntry>> = _apps
@@ -84,6 +92,7 @@ object AppRepository {
         context = ctx.applicationContext
         launcherApps = context.getSystemService(LauncherApps::class.java)
         userManager = context.getSystemService(UserManager::class.java)
+        iconStore = IconStore(java.io.File(context.cacheDir, "icons"))
         launcherApps.registerCallback(object : LauncherApps.Callback() {
             override fun onPackageRemoved(packageName: String?, user: UserHandle?) {
                 if (packageName != null && user != null) {
@@ -143,13 +152,8 @@ object AppRepository {
 
     /** Ein Paket hat sich geändert: nur dessen Icons neu zeichnen. */
     private fun changed(packageName: String?, user: UserHandle?) {
-        if (packageName != null) {
-            val serial = user?.let { runCatching { userManager.getSerialNumberForUser(it) }.getOrNull() }
-            dirty += { k -> k.substringBefore('/') == packageName && (serial == null || k.endsWith("#$serial")) }
-        } else {
-            dirty += { true }
-        }
-        reload(debounce = true)
+        changes += if (user != null) Change(packageName, user, redraw = true) else Change(null, null, redraw = true)
+        schedule(debounce = true)
     }
 
     /**
@@ -158,6 +162,11 @@ object AppRepository {
      * höchstens aber [HIDDEN_WAIT_MS].
      */
     fun reload(debounce: Boolean = false) {
+        changes += Change(null, null, redraw = false)
+        schedule(debounce)
+    }
+
+    private fun schedule(debounce: Boolean) {
         loadJob?.cancel()
         loadJob = scope.launch {
             if (debounce) {
@@ -167,22 +176,40 @@ object AppRepository {
             val list = loadMutex.withLock {
                 // Beim Start zuerst die Apps auf dem Homescreen zeigen, der Rest folgt gleich danach
                 val firstRun = _apps.value.isEmpty()
-                // Vor dem Abfragen leeren: was sich danach ändert, löst ein neues Laden aus
-                while (true) { val outdated = dirty.poll() ?: break; iconCache.keys.removeIf(outdated) }
-                val found = findActivities()
-                val keys = found.map { it.first }
-                if (firstRun) followRenamed(keys)
-                val loaded = load(found, onHomeReady = { if (firstRun) _apps.value = withLabels(it) })
+                // Vor dem Abfragen festhalten: was sich danach ändert, löst ein neues Laden aus
+                val pending = changes.toList()
+                val style = iconStyle()
+                if (iconCacheStyle != style || pending.any { it.redraw && it.packageName == null }) iconCache.clear()
+                val sameStyle = iconCacheStyle == style
+                iconCacheStyle = style
+                // Nur einzelne Apps geändert: auch nur diese abfragen
+                val only = pending.takeIf { p ->
+                    !firstRun && sameStyle && p.isNotEmpty() && p.all { it.packageName != null && it.user == Process.myUserHandle() }
+                }?.distinctBy { it.packageName }
+                val loaded = if (only != null) {
+                    val kept = _apps.value.filterNot { e -> only.any { it.matches(e) } }
+                    val found = only.flatMap { findActivities(it.packageName, it.user!!) }
+                    found.forEach { iconCache.remove(it.first) }
+                    kept + load(found, onHomeReady = {})
+                } else {
+                    pending.forEach { c -> if (c.packageName != null) _apps.value.filter(c::matches).forEach { iconCache.remove(it.key) } }
+                    val found = findActivities()
+                    if (firstRun) followRenamed(found.map { it.first })
+                    load(found, onHomeReady = { if (firstRun) _apps.value = withLabels(it) })
+                }
                 ensureActive()
                 // Erst jetzt, damit das alte Icon stehen bleibt, bis das neue fertig ist
-                if (!firstRun) followRenamed(keys)
+                if (!firstRun) followRenamed(loaded.map { it.key })
                 val list = withLabels(loaded)
                 _apps.value = list
+                repeat(pending.size) { changes.poll() }
+                iconCache.keys.retainAll(list.mapTo(HashSet()) { it.key })
                 list
             }
             if (!Prefs.homeInitialized && list.isNotEmpty()) {
                 withContext(Dispatchers.Main) { HomeStore.applyDefaults(list) }
             }
+            storeIcons()
         }
     }
 
@@ -209,9 +236,45 @@ object AppRepository {
             if (user != me && runCatching { userManager.isQuietModeEnabled(user) }.getOrDefault(false)) {
                 return@flatMap emptyList()
             }
-            val serial = userManager.getSerialNumberForUser(user)
-            launcherApps.getActivityList(null, user).map { "${it.componentName.flattenToShortString()}#$serial" to it }
+            findActivities(null, user)
         }
+    }
+
+    private fun findActivities(packageName: String?, user: UserHandle): List<Pair<String, LauncherActivityInfo>> {
+        val serial = userManager.getSerialNumberForUser(user)
+        return launcherApps.getActivityList(packageName, user).map { "${it.componentName.flattenToShortString()}#$serial" to it }
+    }
+
+    /** Alles außer der App selbst, wovon das Aussehen der Icons abhängt: Stil, Icon-Form und Android-Version. */
+    private fun iconStyle(): String {
+        val res = context.resources
+        val mask = runCatching {
+            @android.annotation.SuppressLint("DiscouragedApi")
+            val id = res.getIdentifier("config_icon_mask", "string", "android")
+            if (id == 0) "" else res.getString(id)
+        }.getOrDefault("")
+        return listOf(Prefs.monochromeIcons, mask, android.os.Build.FINGERPRINT, res.displayMetrics.densityDpi, ICON_VERSION).joinToString("|")
+    }
+
+    /** Dateinamen der gezeichneten Icons je App-Schlüssel, siehe [IconStore]. */
+    private val iconFiles = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun icon(key: String, info: LauncherActivityInfo, mono: Boolean): ImageBitmap {
+        // Der Installationsordner bekommt bei jedem App-Update einen neuen Namen
+        val name = iconStore.name(key, info.applicationInfo?.sourceDir, iconCacheStyle)
+        iconFiles[key] = name
+        return iconStore.read(name, ICON_PX)?.asImageBitmap() ?: renderIcon(info, ICON_PX, mono)
+    }
+
+    /** Neu gezeichnete Icons auf den Speicher schreiben. Läuft nach dem Anzeigen, damit nichts darauf wartet. */
+    private suspend fun storeIcons() = loadMutex.withLock {
+        iconFiles.keys.retainAll(iconCache.keys)
+        iconFiles.forEach { (key, name) ->
+            currentCoroutineContext().ensureActive()
+            iconCache[key]?.let { iconStore.write(name, it.asAndroidBitmap()) }
+        }
+        // Kommt schon das nächste Laden, räumt das auf
+        if (changes.isEmpty()) iconStore.retain(iconFiles.values.toSet())
     }
 
     private suspend fun load(
@@ -219,7 +282,6 @@ object AppRepository {
         onHomeReady: (List<AppEntry>) -> Unit,
     ): List<AppEntry> = coroutineScope {
         val mono = Prefs.monochromeIcons
-        if (iconCacheMono != mono) { iconCache.clear(); iconCacheMono = mono }
         val me = Process.myUserHandle()
         // Icons auf mehreren Kernen zeichnen
         suspend fun entries(infos: List<Pair<String, LauncherActivityInfo>>) = infos.map { (key, info) ->
@@ -231,7 +293,7 @@ object AppRepository {
                         packageName = info.componentName.packageName,
                         component = info.componentName,
                         user = info.user,
-                        icon = iconCache.getOrPut(key) { renderIcon(info, ICON_PX, mono) },
+                        icon = iconCache.getOrPut(key) { icon(key, info, mono) },
                         isWork = info.user != me,
                     ).also { if (Prefs.badgeColor == BADGE_COLOR_ICON) IconColors.of(it) } // Badge-Farbe gleich mit berechnen
                 }.getOrNull()
@@ -277,6 +339,8 @@ object AppRepository {
     }
 
     private const val ICON_PX = 192
+    /** Erhöhen, wenn [drawIcon] anders zeichnet. */
+    private const val ICON_VERSION = 1
     private const val HIDDEN_WAIT_MS = 60_000L
 
     /** Als HARDWARE-Bild liegt das Icon gleich im Grafikspeicher und muss beim ersten Anzeigen nicht hochgeladen werden. */
