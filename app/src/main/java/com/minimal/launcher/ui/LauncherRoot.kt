@@ -258,6 +258,7 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
             ) {
                 PageIndicator(
                     count = layout.pageCount,
+                    news = newsEnabled,
                     currentPage = { pagerState.currentPage - offset },
                     moving = { pagerState.isScrollInProgress || dragState.active },
                 )

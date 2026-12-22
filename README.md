@@ -6,7 +6,7 @@ Ein minimalistischer Android-Launcher für das Pixel 10 (Android 13 oder neuer),
 
 - **Homescreen ohne Google-Suchleiste:** große, schlanke Uhr mit Datum, darunter das Wetter, deine Widgets und das App-Raster.
 - **Echtes Zellenraster mit mehreren Seiten:** Apps bleiben genau dort, wo du sie ablegst, und Lücken bleiben frei. Spalten (3–7), Zeilen (3–9), Icongröße, App-Namen und einfarbige Icons sind einstellbar.
-- **Seitenpunkte:** zeigen, auf welcher Seite du bist. Auf Wunsch blenden sie sich nach dem Wischen aus.
+- **Seitenpunkte:** zeigen, auf welcher Seite du bist. Eine kleine Zeitung ganz vorne steht für die News-Seite. Auf Wunsch blenden sie sich nach dem Wischen aus.
 - **Dock:** 0 bis 6 Plätze, auf allen Seiten gleich.
 - **Ordner:** App auf App ziehen ergibt einen Ordner. Ordner lassen sich umbenennen (im geöffneten Ordner auf den Namen tippen), sortieren und auflösen.
 - **Drag & Drop:** lange drücken und ziehen. An den Bildschirmrand ziehen wechselt die Seite. Am rechten Rand der letzten Seite entsteht eine neue Seite, und leere Seiten verschwinden automatisch. Nach oben auf „Entfernen“ ziehen nimmt eine App vom Homescreen.
