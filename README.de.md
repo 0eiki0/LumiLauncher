@@ -10,6 +10,7 @@ Keine Werbung, kein Konto, keine Suchleiste im Weg.
 [![Neueste Version](https://img.shields.io/github/v/release/0eiki0/LumiLauncher?label=Version&color=4c6ef5)](https://github.com/0eiki0/LumiLauncher/releases/latest)
 ![Android 13+](https://img.shields.io/badge/Android-13%2B-34a853)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff)
+[![Lizenz: GPL-3.0](https://img.shields.io/badge/Lizenz-GPL--3.0-f08c00)](LICENSE)
 
 [English](README.md) · **Deutsch**
 
@@ -23,7 +24,7 @@ Keine Werbung, kein Konto, keine Suchleiste im Weg.
 
 </div>
 
-**Inhalt:** [Funktionen](#funktionen) · [Installation](#installation) · [Bedienung](#bedienung) · [Akku](#akku) · [Datenschutz und Berechtigungen](#datenschutz-und-berechtigungen) · [Updates](#updates) · [Sicherung](#sicherung) · [Häufige Fragen](#häufige-fragen) · [Entwicklung](#entwicklung)
+**Inhalt:** [Funktionen](#funktionen) · [Installation](#installation) · [Bedienung](#bedienung) · [Akku](#akku) · [Datenschutz und Berechtigungen](#datenschutz-und-berechtigungen) · [Updates](#updates) · [Sicherung](#sicherung) · [Häufige Fragen](#häufige-fragen) · [Entwicklung](#entwicklung) · [Lizenz](#lizenz)
 
 ## Funktionen
 
@@ -150,3 +151,7 @@ Mit 1.1.0 wurde der Paketname zu `de.lumilauncher`, für Android ist das eine ne
 Lumi ist in Kotlin mit Jetpack Compose geschrieben. Wie du es baust, testest und eine Version veröffentlichst, steht in [docs/DEVELOPMENT.de.md](docs/DEVELOPMENT.de.md).
 
 Fehler gefunden oder eine Idee? [Schreib ein Issue](https://github.com/0eiki0/LumiLauncher/issues). Bei Abstürzen hilft der Bericht unter **Lumi-Einstellungen → Abstürze**. Schau ihn vorher durch, ob etwas Privates darin steht.
+
+## Lizenz
+
+LumiLauncher ist freie Software unter der [GNU General Public License v3.0](LICENSE). Du darfst sie nutzen, untersuchen, verändern und weitergeben. Wer eine geänderte Version weitergibt, muss deren Quellcode unter derselben Lizenz offenlegen.
