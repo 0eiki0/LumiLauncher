@@ -1,141 +1,155 @@
+<div align="center">
+
+<img src="docs/images/logo.svg" width="96" alt="LumiLauncher Logo">
+
 # LumiLauncher
 
-Ein minimalistischer Android-Launcher für das Pixel 10 (Android 13 oder neuer), geschrieben in Kotlin und Jetpack Compose.
+**A minimalist, battery-friendly home screen for Android.**<br>
+No ads, no account, no search bar in the way.
 
-## Funktionen
+[![Latest release](https://img.shields.io/github/v/release/0eiki0/LumiLauncher?label=release&color=4c6ef5)](https://github.com/0eiki0/LumiLauncher/releases/latest)
+![Android 13+](https://img.shields.io/badge/Android-13%2B-34a853)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff)
 
-- **Homescreen ohne Google-Suchleiste:** große, schlanke Uhr mit Datum, darunter das Wetter, deine Widgets und das App-Raster.
-- **Echtes Zellenraster mit mehreren Seiten:** Apps bleiben genau dort, wo du sie ablegst, und Lücken bleiben frei. Spalten (3–7), Zeilen (3–9), Icongröße, App-Namen und einfarbige Icons sind einstellbar.
-- **Seitenpunkte:** zeigen, auf welcher Seite du bist. Eine kleine Zeitung ganz vorne steht für die News-Seite. Auf Wunsch blenden sie sich nach dem Wischen aus.
-- **Dock:** 0 bis 6 Plätze, auf allen Seiten gleich, Höhe einstellbar.
-- **Ordner:** App auf App ziehen ergibt einen Ordner. Ordner lassen sich umbenennen (im geöffneten Ordner auf den Namen tippen), sortieren und auflösen.
-- **Drag & Drop:** lange drücken und ziehen. An den Bildschirmrand ziehen wechselt die Seite. Am rechten Rand der letzten Seite entsteht eine neue Seite, und leere Seiten verschwinden automatisch. Nach oben auf „Entfernen“ ziehen nimmt eine App vom Homescreen.
-- **Verknüpfungen:** „Zum Startbildschirm hinzufügen“ aus anderen Apps, z. B. eine Webseite aus Chrome. Sie lassen sich wie Apps verschieben, umbenennen und in Ordner legen. Dafür muss Lumi der Standard-Launcher sein.
-- **Notfall-Startseite:** Stürzt Lumi mehrmals hintereinander ab, startet es ohne Widgets. Hilft das nicht, erscheint eine einfache Seite mit App-Liste, Update und Absturzbericht.
-- **Import aus Lawnchair:** übernimmt Seiten, Positionen, Lücken, Ordner, Dock und Rastergröße aus einer `.lawnchairbackup`-Datei.
-- **Wetter-Widget:** aktuelle Temperatur, Zustand, gefühlte Temperatur und eine 5-Tage-Vorhersage. Die Daten kommen von Open-Meteo (kostenlos, ohne Konto). Als Ort dient entweder ein fest gewählter Ort oder der ungefähre Standort.
-- **Echte Android-Widgets:** jedes installierte Widget lässt sich hinzufügen, z. B. Kalender, Google-Wetter oder Musik. Im Bearbeiten-Modus kannst du Widgets verschieben, in der Höhe ändern und entfernen.
-- **News-Seite ganz links:** Schlagzeilen aus RSS-/Atom-Feeds, nach Zeit sortiert, mit Filter nach Quelle. Zum Aktualisieren nach unten ziehen. Voreingestellt sind Tagesschau, SPIEGEL und heise. Weitere Vorschläge sind ZEIT, FAZ, SZ, golem, t3n und BBC, und eigene Feed-URLs sind möglich.
-  - **Neu / Alle:** Standardmäßig zeigt die Seite nur Beiträge, die du noch nicht gesehen hast. Als gesehen gilt ein Beitrag, der auf dem Bildschirm war, wenn die Seite lang genug offen war (einstellbar von sofort bis 30 Sekunden, Standard 5), oder den du geöffnet hast. Mit „Alle“ siehst du wieder alles, gelesene Beiträge sind dann abgeblendet.
-  - **Titelbilder:** aus den Feeds (media:thumbnail, enclosure oder erstes Bild im Inhalt), der neueste Beitrag mit Bild erscheint groß.
-  - **Lesen im Vollbild:** Beiträge öffnen sich im Vollbild direkt aus dem Launcher (Chrome Custom Tab), Zurück oder ✕ führt wieder zu den News. Ohne Chrome oder wenn abgeschaltet, öffnet sich der normale Browser.
-  - **Unschärfe:** wie stark das Hintergrundbild hinter der News-Seite und hinter Menüs/Ordnern weichgezeichnet wird, ist unter *Lumi-Einstellungen* einstellbar.
-- **App-Drawer:** nach oben wischen zeigt alle Apps, mit lokaler Suche (keine Google-Suche). Enter startet den ersten Treffer. Apps lassen sich direkt aus dem Drawer auf den Homescreen ziehen.
-- **VPN-Anzeige:** im Kopfbereich gegenüber vom Wetter, die Uhr steht in der Mitte. Mit [VPN Warden](https://github.com/0eiki0/VPN-Warden) zeigt sie Status (Geschützt, Teilweise geschützt, Verbinde, Internet gesperrt, Nicht verbunden), Verbindung, Netz und Datenrate des Tunnels; dafür einmal unter *Lumi-Einstellungen → VPN-Anzeige* den Zugriff erlauben. Ohne VPN Warden nur, ob irgendein VPN aktiv ist, und die Datenrate des ganzen Geräts. Die Datenrate lässt sich dort abschalten, sie wird dann auch nicht gemessen. Tippen öffnet VPN Warden.
-- **Wetter:** links oder rechts, Schriftgröße 80–160 % (*Lumi-Einstellungen → Wetter → Darstellung*). Die VPN-Anzeige hat einen eigenen Regler.
-- **Aktualisierung einstellbar:** Wetter alle 15 min bis 3 h, Standort fürs Wetter jedes Mal oder höchstens alle 30 min bis 6 h, VPN-Anzeige alle 1 bis 10 Sekunden (nach 15 Sekunden auf dem Homescreen seltener).
-- **Benachrichtigungen am Icon:** ein Punkt oder die Anzahl offener Benachrichtigungen, auch an Ordnern (Summe). Farbe und Stil einstellbar unter *Lumi-Einstellungen → App-Symbole* (Farbe des App-Icons, Systemfarbe, Vorgaben oder eigene Farbe). Braucht einmalig den Benachrichtigungszugriff. Bei nicht aus dem Play Store installierten Apps verlangt Android vorher unter *App-Info → ⋮ → Eingeschränkte Einstellungen zulassen* eine Freigabe.
-- **Apps umbenennen:** lange auf eine App drücken → „Umbenennen“. Der eigene Name gilt überall (Homescreen, Ordner, Drawer, Suche); „Zurücksetzen“ stellt den Originalnamen wieder her. Eigene Namen aus Lawnchair werden beim Import übernommen.
+**English** · [Deutsch](README.de.md)
 
-## Bedienung
+### [⬇ Download the latest APK](https://github.com/0eiki0/LumiLauncher/releases/latest)
 
-| Geste | Aktion |
-|---|---|
-| Nach oben wischen | Alle Apps |
-| Nach unten wischen | Benachrichtigungen |
-| Nach rechts wischen | News-Seite |
-| Lange auf freie Fläche drücken | Widget hinzufügen / Widgets bearbeiten / Hintergrund / Einstellungen |
-| Lange auf App/Ordner drücken | Menü (Shortcuts, umbenennen, entfernen, App-Info, Ordner auflösen) |
-| Lange drücken und ziehen | Verschieben; auf eine App = Ordner; an den Rand = Seite wechseln |
-| Im Ordner lange drücken und ziehen | Ordner blendet sich aus, App an beliebige Stelle legen |
-| Lange auf App drücken (Drawer) | Shortcuts, zum Homescreen, umbenennen, ausblenden, deinstallieren |
-| Im Drawer lange drücken und ziehen | Drawer schließt sich, App an beliebige Stelle, in einen Ordner oder ins Dock legen |
-| Auf die Uhr tippen | Wecker |
-| Auf das Datum tippen | Kalender |
-| Auf das Wetter tippen | 5-Tage-Vorhersage zeigen und Wetter aktualisieren |
+<img src="docs/images/home.webp" width="30%" alt="Home screen with clock, weather, VPN status and apps">
+<img src="docs/images/weather.webp" width="30%" alt="Five-day weather forecast">
+<img src="docs/images/news.webp" width="30%" alt="News page with headlines and pictures">
+
+<sub>Real app interface with made-up sample apps and news.</sub>
+
+</div>
+
+> [!NOTE]
+> The app itself is currently **only available in German**. The settings mentioned below are given with their German names so you can find them.
+
+**Contents:** [Features](#features) · [Installation](#installation) · [Gestures](#gestures) · [Battery](#battery) · [Privacy and permissions](#privacy-and-permissions) · [Updates](#updates) · [Backup](#backup) · [FAQ](#faq) · [Development](#development)
+
+## Features
+
+### Home screen
+- **A true grid with several pages.** Apps stay exactly where you put them, and gaps stay empty. 3–7 columns, 3–9 rows.
+- **Dock** with up to 6 slots and adjustable height.
+- **Folders:** drag one app onto another. Folders can be renamed, sorted and dissolved.
+- **Widgets:** add any Android widget, then move it, change its height or remove it.
+- **App icons your way:** size, labels, single-colour icons, custom names, hidden apps.
+- **Notification badges** as a dot or a number, in a colour of your choice.
+- **Shortcuts from other apps**, such as a web page added to the home screen from Chrome.
+
+### At a glance
+- **Clock and date** in a slim, large font.
+- **Weather** from Open-Meteo, free and without an account. Tap it for the five-day forecast.
+- **News page** to the left of the home screen: headlines from any RSS or Atom feed, with pictures. By default it only shows what you have not seen yet. Tagesschau, SPIEGEL and heise are preset and can be replaced.
+- **VPN status:** shows whether a VPN is active. Together with [VPN Warden](https://github.com/0eiki0/VPN-Warden) it also shows the connection, the network and, if you like, the data rate.
+
+### Everyday use
+- **App drawer** with instant local search. Press Enter to open the first match.
+- **Import from Lawnchair:** pages, positions, folders, dock and custom names from a `.lawnchairbackup` file.
+- **Safe start:** after repeated crashes Lumi starts without widgets and, if that does not help, with a simple emergency page. That page still lists all your apps.
+
+<p align="center">
+  <img src="docs/images/folder.webp" width="30%" alt="Open folder">
+  <img src="docs/images/settings.webp" width="30%" alt="Settings for grid and dock">
+</p>
 
 ## Installation
 
-1. `LumiLauncher.apk` aufs Handy kopieren und öffnen. Dafür musst du „Unbekannte Apps installieren“ für die Dateien-App oder den Browser erlauben.
-   Alternativ per USB-Debugging:
-   ```bash
-   adb install LumiLauncher.apk
-   ```
-2. Die App **„Lumi-Einstellungen“** öffnen, auf **„Als Standard festlegen“** tippen und *LumiLauncher* wählen.
-3. In den Einstellungen unter *Wetter* einen Ort suchen oder „Aktuellen Standort verwenden“ einschalten.
-4. Optional: Unter *Von anderem Launcher übernehmen* die Lawnchair-Sicherung auswählen.
+**You need** a phone with Android 13 or newer. Lumi is developed for the Pixel 10; other devices should work but are not tested regularly.
 
-Zurück zum Pixel Launcher geht es jederzeit unter *Einstellungen → Apps → Standard-Apps → Start-App*.
+1. Download the APK from the [latest release](https://github.com/0eiki0/LumiLauncher/releases/latest) and open it. Android asks you to allow installing unknown apps for your browser or file manager.
+2. Open **Lumi-Einstellungen** (Lumi settings), tap **Als Standard festlegen** (set as default) and choose *LumiLauncher*.
+3. Optional: pick a place under **Wetter** (weather), choose your feeds under **News**, or import your Lawnchair backup under **Von Lawnchair übernehmen**.
 
-## Automatische Updates
+**Going back** is always possible in Android's settings: *Apps → Default apps → Home app*.
 
-LumiLauncher prüft alle 6 Stunden die [GitHub-Releases](https://github.com/0eiki0/LumiLauncher/releases) und lädt eine neuere Version, sobald du auf dem Homescreen bist, und installiert sie, wenn der Bildschirm aus ist (spätestens nach einem Tag auf dem Homescreen). Ein- und ausschalten lässt sich das unter *Lumi-Einstellungen → Updates*. Dort kannst du auch von Hand nach Updates suchen.
+## Gestures
 
-- Einmalig braucht LumiLauncher die Berechtigung **„Unbekannte Apps installieren“**.
-- Das **erste** Update musst du einmal bestätigen. Danach ist LumiLauncher selbst als installierende App eingetragen, und Android installiert weitere Updates ohne Nachfrage.
-- Die heruntergeladene APK wird vor der Installation geprüft: richtiges Paket, höhere Version, gleicher Signaturschlüssel.
-
-### Neue Version veröffentlichen
-
-**Per Knopf (am einfachsten, auch in der GitHub-App):** *Actions → Release-APK bauen → Run workflow*, die neue Version eintragen (z. B. `1.2.0`) und starten. Der Workflow führt die Tests aus, baut die signierte APK aus dem aktuellen Stand von `main`, legt das Release an und hängt `LumiLauncher-1.2.0.apk` an. Eine Version, die es schon gibt oder die nicht höher ist als die letzte, lehnt er ab.
-
-**Oder von Hand:** Unter *Releases → Draft a new release* einen Tag wie `1.2.0` anlegen und veröffentlichen. Derselbe Workflow baut dann die APK und hängt sie an.
-
-Die Apps auf den Handys finden das Update beim nächsten Prüfen.
-
-Vor dem ersten Release müssen unter *Settings → Secrets and variables → Actions* diese Secrets angelegt sein:
-
-| Secret | Inhalt |
+| Gesture | Action |
 |---|---|
-| `LUMI_KEYSTORE_BASE64` | Der Signaturschlüssel als Base64-Text |
-| `LUMI_KEYSTORE_PASSWORD` | Das Passwort des Schlüssels |
-| `LUMI_KEY_ALIAS` | optional, Standard `androiddebugkey` |
-| `LUMI_KEY_PASSWORD` | optional, Standard wie `LUMI_KEYSTORE_PASSWORD` |
+| Swipe up | All apps |
+| Swipe down | Notifications |
+| Swipe right on the first page | News |
+| Long-press an empty spot | Widgets, wallpaper, settings |
+| Long-press an app or folder | Menu: shortcuts, rename, remove, app info |
+| Long-press and drag | Move; onto an app creates a folder; to the edge changes the page |
+| Tap the clock / date / weather | Alarms / calendar / forecast |
 
-Den Schlüssel gut aufbewahren: Mit einem anderen Schlüssel signierte Versionen lassen sich nicht als Update installieren.
+## Battery
 
-## Sicherung und Umzug
+Lumi is built to do nothing when you are not looking at it:
 
-Unter *Lumi-Einstellungen → Sicherung* lässt sich der Homescreen als JSON-Datei sichern und wieder
-einspielen: Raster, Seiten, Dock, Ordner, eigene App-Namen, ausgeblendete Apps und alle Einstellungen.
-Nicht enthalten sind Widgets und Android-Berechtigungen.
+- **No scheduled background jobs:** no alarms, no periodic background work, no permanent location tracking.
+- **Weather and VPN status** are only refreshed while the home screen is visible.
+- **The browser** is only started when you open an article.
+- **Notification badges** are the exception: Android briefly wakes Lumi for new notifications. Turn badges off to avoid this.
 
-**Neuer Paketname:** Ab Version 1.1.0 heißt das Paket `de.lumilauncher` statt `com.minimal.launcher`.
-Für Android ist das eine neue App. Die letzte Version unter dem alten Namen erkennt das Update,
-speichert vor der Installation automatisch eine Sicherung in *Download* und installiert die neue App
-daneben. Die neue App bietet beim ersten Start an, diese Sicherung zu übernehmen. Danach die neue App
-als Standard-Launcher festlegen, Widgets und Berechtigungen neu einrichten und die alte App deinstallieren.
+To save even more, choose a fixed place for the weather and switch off the VPN data rate.
 
-## Selbst bauen
+## Privacy and permissions
 
-Voraussetzungen: Android Studio oder JDK 17+ und Android SDK 37.2.
+There are no ads, no analytics and no account. Your layout and settings stay on your phone, unless you export a backup or Android's own device backup is enabled. Lumi connects to:
 
-```bash
-./gradlew assembleRelease
-```
+| Service | What for | What is sent |
+|---|---|---|
+| Open-Meteo | Weather, place search | Coordinates rounded to about 1 km, or the place you search for |
+| Your news feeds | Headlines and pictures | A normal request to the feeds you enabled |
+| GitHub | Update check and download | A normal request, no personal data |
 
-Die APK liegt danach in `app/build/outputs/apk/release/`. Sie ist mit dem Debug-Schlüssel signiert, damit sie sich direkt installieren lässt.
+As with any internet connection, these services see your IP address. If you use your current location, Android's built-in geocoder looks up the place name.
 
-## Projektstruktur
+| Permission | Needed for | Required? |
+|---|---|---|
+| Internet, network state | Weather, news, updates | Yes |
+| Approximate location | Weather at your current location | Optional |
+| Notification access | Badges; Lumi counts notifications and does not store their content | Optional |
+| Install unknown apps | Automatic updates | Optional |
+| VPN Warden status | Detailed VPN status | Optional |
 
-```
-app/src/main/java/com/minimal/launcher/
-  MainActivity.kt          Homescreen-Activity (HOME-Intent), Widget-Host
-  Prefs.kt                 alle Einstellungen
-  apps/AppRepository.kt    installierte Apps, Icons, Shortcuts
-  home/                    Raster-Modell (Seiten, Dock, Ordner), Speicherung, Lawnchair-Import
-  weather/                 Open-Meteo-Wetter, Ortssuche, Standort
-  news/                    RSS-/Atom-Parser, Feeds, Titelbilder, Gesehen-Liste, Lese-Ansicht
-  widgets/                 Android-Widget-Host (AppWidgetHost)
-  ui/                      Homescreen, Drawer, News, Wetter, VPN-Anzeige, Widgets
-  vpn/                     VPN-Status (VPN Warden oder Android) und Datenrate
-  settings/                Einstellungs-Activity
-```
+## Updates
 
-## Tests
+Lumi checks GitHub for a new version about every 6 hours while you are on the home screen, downloads it and installs it once the screen is off. You have to confirm the first update; after that, Android installs updates without asking. Package, version and signature are verified before every installation. You can turn this off or check manually under **Updates**.
 
-```bash
-./gradlew testDebugUnitTest
-```
+## Backup
 
-Den Import und die Screenshots kannst du mit einer eigenen Sicherung prüfen (die Datei wird nicht ins Projekt kopiert):
+Under **Sicherung** (backup) you can save the layout, folders, custom names and all settings to a file and restore them later. Widgets and Android permissions are not included and have to be set up again.
 
-```bash
-./gradlew testDebugUnitTest -Plawnchair.backup=/pfad/zur/Sicherung.lawnchairbackup -Pshots.dir=/tmp/shots
-```
+## FAQ
 
-## Grenzen
+<details>
+<summary><b>I cannot turn on notification badges.</b></summary>
 
-- Die Übersicht der zuletzt genutzten Apps („Recents“) bleibt beim Pixel fest im System und lässt sich von keinem anderen Launcher ersetzen.
-- App-Shortcuts beim langen Drücken erscheinen erst, wenn LumiLauncher der Standard-Launcher ist.
-- Widgets aus Lawnchair werden nicht übernommen, weil sie an Lawnchair gebunden sind. Füge sie neu hinzu: Sie erscheinen auf Seite 1 im Bereich von Uhr und Wetter.
+Android restricts this access for apps installed outside the Play Store. Open Lumi's app info, tap **⋮** and allow restricted settings. Then try again.
+</details>
+
+<details>
+<summary><b>App shortcuts or "Add to home screen" do not work.</b></summary>
+
+Android only allows them for the default launcher. Set Lumi as default first.
+</details>
+
+<details>
+<summary><b>Can Lumi replace the recent apps screen?</b></summary>
+
+No. It belongs to the system launcher and cannot be replaced by other launchers.
+</details>
+
+<details>
+<summary><b>Why are my Lawnchair widgets missing after the import?</b></summary>
+
+Android ties widgets to the launcher they were created in. Add them again in Lumi.
+</details>
+
+<details>
+<summary><b>I am still using a version older than 1.1.0.</b></summary>
+
+The package name changed to `de.lumilauncher` with 1.1.0, so Android treats it as a new app. The old version saves a backup to *Download* and installs the new app next to it. Import the backup when the new app offers it, set it as default, then uninstall the old one.
+</details>
+
+## Development
+
+Lumi is written in Kotlin with Jetpack Compose. How to build it, run the tests and publish a version is described in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+Found a bug or have an idea? [Open an issue](https://github.com/0eiki0/LumiLauncher/issues). For crashes, please add the report from **Lumi-Einstellungen → Abstürze**, after checking it for anything you would rather keep private.
