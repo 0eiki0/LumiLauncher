@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import com.minimal.launcher.Prefs
 import com.minimal.launcher.apps.AppEntry
@@ -288,5 +289,34 @@ class SwipeTest {
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         assertEquals(true, HomeStore.contains(pages[0].key))
+    }
+
+    /** Nur das Dock wandert, die Apps darüber bleiben stehen und überlappen nicht. */
+    @Test
+    fun dockHeightIsAdjustable() {
+        fun bounds(name: String) = compose.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
+        try {
+            start(news = false)
+            HomeStore.update { l -> l.copy(items = l.items.map { if ((it.loc as? Loc.Page)?.page == 0) it.copy(loc = Loc.Page(0, 0, 4)) else it }) }
+            compose.waitForIdle()
+            val dockBefore = bounds("Dock"); val appBefore = bounds("Eins")
+            Prefs.dockOffsetDp = 45
+            compose.waitForIdle()
+            assertEquals(dockBefore.top - 45 * compose.density.density, bounds("Dock").top, 2f)
+            assertEquals(appBefore, bounds("Eins"))
+            assertTrue(compose.onNodeWithTag("page-dots").fetchSemanticsNode().boundsInRoot.top >= appBefore.bottom)
+            Prefs.dockOffsetDp = -25
+            compose.waitForIdle()
+            assertTrue(bounds("Dock").top > dockBefore.top)
+            assertEquals(appBefore, bounds("Eins"))
+            assertTrue(bounds("Dock").bottom <= compose.onRoot().fetchSemanticsNode().boundsInRoot.bottom)
+        } finally { Prefs.dockOffsetDp = 0 }
+    }
+
+    @Test
+    fun dockNeverHidesBehindButtons() {
+        assertEquals(34.dp, dockBottom(navigation = 24.dp, buttons = 0.dp, offset = 0.dp))
+        assertEquals(9.dp, dockBottom(navigation = 24.dp, buttons = 0.dp, offset = (-25).dp))
+        assertEquals(48.dp, dockBottom(navigation = 48.dp, buttons = 48.dp, offset = (-25).dp))
     }
 }

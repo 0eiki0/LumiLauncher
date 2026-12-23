@@ -1,5 +1,8 @@
 package com.minimal.launcher.ui
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -188,7 +191,11 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
         val homeVisible by remember {
             derivedStateOf { !newsEnabled || pagerState.currentPage + pagerState.currentPageOffsetFraction > 0.02f }
         }
-        val dockPadding = with(density) { dockAreaPx.toDp() }
+        val navigation = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val buttons = WindowInsets.tappableElement.asPaddingValues().calculateBottomPadding()
+        val dockBottom = dockBottom(navigation, buttons, if (Prefs.dockSize > 0) Prefs.dockOffsetDp.dp else 0.dp)
+        // Die Seiten rechnen immer mit der Standardhöhe, damit die Apps beim Verstellen des Docks stehen bleiben
+        val dockPadding = (with(density) { dockAreaPx.toDp() } - dockBottom + dockBottom(navigation, buttons, 0.dp)).coerceAtLeast(0.dp)
         val newsVisible by remember { derivedStateOf { newsEnabled && pagerState.settledPage == 0 } }
         // VPN-Anzeige nur aktualisieren, wenn Seite 1 ruhig zu sehen ist
         val headerActive = remember { { !drawerOpen && !pagerState.isScrollInProgress && pagerState.currentPage == offset } }
@@ -258,8 +265,7 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
                         onDown = { expandNotifications(context) },
                         onLongPress = { homeMenu = true },
                     )
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 10.dp),
+                    .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = dockBottom),
             ) {
                 PageIndicator(
                     count = layout.pageCount,
@@ -380,3 +386,9 @@ private fun DragOverlay(state: DragState, apps: Map<String, AppEntry>) {
         }
     }
 }
+
+/**
+ * Abstand des Docks vom unteren Rand. Bei der Gestensteuerung darf es bis neben den Strich rutschen,
+ * aber nie hinter die Tasten ([buttons]) der Drei-Tasten-Navigation.
+ */
+internal fun dockBottom(navigation: Dp, buttons: Dp, offset: Dp): Dp = maxOf(navigation + 10.dp + offset, buttons, 0.dp)

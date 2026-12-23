@@ -1,5 +1,6 @@
 package com.minimal.launcher.settings
 
+import androidx.compose.foundation.layout.offset
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -377,6 +378,13 @@ private fun LazyListScope.homePage() {
             SliderRow("Plätze im Dock", Prefs.dockSize.toFloat(), 0f..6f, steps = 5, label = if (Prefs.dockSize == 0) "aus" else "${Prefs.dockSize}", onFinished = ::normalizeHome) {
                 Prefs.dockSize = it.roundToInt()
             }
+            if (Prefs.dockSize > 0) {
+                val d = Prefs.dockOffsetDp
+                SliderRow("Höhe des Docks", d.toFloat(), -25f..45f, steps = 13, label = if (d == 0) "Standard" else if (d > 0) "$d höher" else "${-d} tiefer") {
+                    Prefs.dockOffsetDp = (it / 5).roundToInt() * 5
+                }
+                Hint("Links näher am unteren Rand, rechts höher. Die Apps darüber bleiben, wo sie sind.")
+            }
         }
     }
     item {
@@ -447,8 +455,9 @@ private fun GridPreview() {
                 }
             }
             if (dock > 0) {
-                HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                // Freier Platz und Dock-Höhe im Maßstab der Vorschau
+                Spacer(Modifier.height(16.dp))
+                Row(Modifier.fillMaxWidth().offset(y = (-Prefs.dockOffsetDp * 0.36f).dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     repeat(dock) { Box(Modifier.size(10.dp).clip(CircleShape).background(accent)) }
                 }
             }
