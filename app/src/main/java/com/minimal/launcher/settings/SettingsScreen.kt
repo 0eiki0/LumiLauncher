@@ -1,5 +1,6 @@
 package com.minimal.launcher.settings
 
+import androidx.compose.foundation.layout.offset
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -379,10 +380,10 @@ private fun LazyListScope.homePage() {
             }
             if (Prefs.dockSize > 0) {
                 val d = Prefs.dockOffsetDp
-                SliderRow("Höhe des Docks", d.toFloat(), -25f..60f, steps = 16, label = if (d == 0) "Standard" else if (d > 0) "$d höher" else "${-d} tiefer") {
+                SliderRow("Höhe des Docks", d.toFloat(), -25f..45f, steps = 13, label = if (d == 0) "Standard" else if (d > 0) "$d höher" else "${-d} tiefer") {
                     Prefs.dockOffsetDp = (it / 5).roundToInt() * 5
                 }
-                Hint("Links näher am unteren Rand, rechts höher. Die Apps darüber rücken entsprechend mit.")
+                Hint("Links näher am unteren Rand, rechts höher. Die Apps darüber bleiben, wo sie sind.")
             }
         }
     }
@@ -437,8 +438,7 @@ private fun GridPreview() {
                 .clip(RoundedCornerShape(22.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .border(2.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(22.dp))
-                // Dock-Höhe im Maßstab der Vorschau
-                .padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 14.dp + if (dock > 0) (Prefs.dockOffsetDp * 0.36f).dp else 0.dp),
+                .padding(horizontal = 10.dp, vertical = 14.dp),
         ) {
             Column(Modifier.weight(1f).fillMaxWidth()) {
                 if (header > 0) {
@@ -455,8 +455,9 @@ private fun GridPreview() {
                 }
             }
             if (dock > 0) {
-                HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                // Freier Platz und Dock-Höhe im Maßstab der Vorschau
+                Spacer(Modifier.height(16.dp))
+                Row(Modifier.fillMaxWidth().offset(y = (-Prefs.dockOffsetDp * 0.36f).dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     repeat(dock) { Box(Modifier.size(10.dp).clip(CircleShape).background(accent)) }
                 }
             }

@@ -291,20 +291,24 @@ class SwipeTest {
         assertEquals(true, HomeStore.contains(pages[0].key))
     }
 
-    /** Höheres Dock: es rückt nach oben, und die Apps darüber machen Platz. */
+    /** Nur das Dock wandert, die Apps darüber bleiben stehen und überlappen nicht. */
     @Test
     fun dockHeightIsAdjustable() {
         fun bounds(name: String) = compose.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
         try {
             start(news = false)
-            val dockBefore = bounds("Dock"); val appBefore = bounds("Eins")
-            Prefs.dockOffsetDp = 40
+            HomeStore.update { l -> l.copy(items = l.items.map { if ((it.loc as? Loc.Page)?.page == 0) it.copy(loc = Loc.Page(0, 0, 4)) else it }) }
             compose.waitForIdle()
-            assertEquals(dockBefore.top - 40 * compose.density.density, bounds("Dock").top, 2f)
-            assertTrue(bounds("Eins").top < appBefore.top)
+            val dockBefore = bounds("Dock"); val appBefore = bounds("Eins")
+            Prefs.dockOffsetDp = 45
+            compose.waitForIdle()
+            assertEquals(dockBefore.top - 45 * compose.density.density, bounds("Dock").top, 2f)
+            assertEquals(appBefore, bounds("Eins"))
+            assertTrue(compose.onNodeWithTag("page-dots").fetchSemanticsNode().boundsInRoot.top >= appBefore.bottom)
             Prefs.dockOffsetDp = -25
             compose.waitForIdle()
             assertTrue(bounds("Dock").top > dockBefore.top)
+            assertEquals(appBefore, bounds("Eins"))
             assertTrue(bounds("Dock").bottom <= compose.onRoot().fetchSemanticsNode().boundsInRoot.bottom)
         } finally { Prefs.dockOffsetDp = 0 }
     }
