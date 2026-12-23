@@ -453,6 +453,18 @@ private fun LazyListScope.homePage() {
         }
     }
     item {
+        Card(tr("Neue Apps", "New apps")) {
+            SwitchRow(
+                tr("Neue Apps auf den Homescreen legen", "Add new apps to the home screen"),
+                tr(
+                    "Nach der Installation auf den ersten freien Platz. Aus: nur in der App-Übersicht. Lumi muss dafür der Standard-Launcher sein.",
+                    "Placed in the first free spot after installing. Off: only in the app drawer. Lumi has to be the default launcher for this.",
+                ),
+                Prefs.addNewApps,
+            ) { Prefs.addNewApps = it }
+        }
+    }
+    item {
         Card {
             Hint(
                 tr("Apps und Ordner verschiebst du direkt auf dem Homescreen: lange drücken und ziehen. ", "Move apps and folders right on the home screen: long-press and drag. ") +

@@ -44,6 +44,10 @@ object Prefs {
     var homeLayoutJson by stringPref("home_layout", "")
     var iconSizeDp by intPref("icon_size", 56, 20..200)
     var showLabels by boolPref("labels", true)
+    /** Neu installierte Apps von selbst auf den Homescreen legen. */
+    var addNewApps by boolPref("add_new_apps", false)
+    /** Installiert, aber noch nicht abgelegt („Paket#Profil“), siehe [AppRepository.installed]. */
+    var newApps by listPref("new_apps")
     /** Seitenpunkte nur beim Wischen zeigen und danach ausblenden. */
     var hidePageDots by boolPref("hide_page_dots", false)
     var monochromeIcons by boolPref("mono", false)

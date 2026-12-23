@@ -1,5 +1,10 @@
 package com.minimal.launcher.apps
 
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
+import com.minimal.launcher.home.HomeLayout
+import com.minimal.launcher.home.HomeStore
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.ActivityInfo
@@ -118,5 +123,46 @@ class AppReloadTest {
         assertEquals(0, AppRepository.apps.value.count { it.packageName == "de.spaet" })
         AppRepository.setHomeVisible(true)
         await { AppRepository.apps.value.any { it.packageName == "de.spaet" } }
+    }
+
+    private fun install(pkg: String, reason: Int = PackageManager.INSTALL_REASON_USER) {
+        val session = PackageInstaller.SessionInfo::class.java.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
+        PackageInstaller.SessionInfo::class.java.getField("appPackageName").set(session, pkg)
+        PackageInstaller.SessionInfo::class.java.getField("installReason").setInt(session, reason)
+        NewAppReceiver().onReceive(context, Intent(PackageInstaller.ACTION_SESSION_COMMITTED)
+            .putExtra(PackageInstaller.EXTRA_SESSION, session).putExtra(Intent.EXTRA_USER, Process.myUserHandle()))
+    }
+
+    @Test
+    fun newAppsGoToTheHomeScreenIfWanted() {
+        fun onHome(pkg: String) = HomeStore.layout.appKeys().count { it.startsWith("$pkg/") }
+        Prefs.homeInitialized = true
+        add("de.alt", "Main")
+        AppRepository.setHomeVisible(true)
+        AppRepository.init(context)
+        await { AppRepository.apps.value.size == 1 }
+        try {
+            // Aus: nur in der App-Übersicht
+            Prefs.addNewApps = false
+            add("de.aus", "Main"); launcherApps.notifyPackageAdded("de.aus"); install("de.aus")
+            await { AppRepository.apps.value.size == 2 }
+            // Ein: genau einmal, auch bei mehreren Starteinträgen und doppelter Meldung
+            Prefs.addNewApps = true
+            add("de.neu", "Main"); add("de.neu", "Zweite")
+            launcherApps.notifyPackageAdded("de.neu"); install("de.neu"); install("de.neu")
+            await { onHome("de.neu") > 0 }
+            // Wiederherstellung, App ohne Icon und bloßes Update: nichts
+            add("de.restore", "Main"); launcherApps.notifyPackageAdded("de.restore"); install("de.restore", PackageManager.INSTALL_REASON_DEVICE_RESTORE)
+            install("de.tastatur"); launcherApps.notifyPackageAdded("de.alt")
+            await { AppRepository.apps.value.any { it.packageName == "de.restore" } && Prefs.newApps.isEmpty() }
+            assertEquals(listOf(0, 0, 1, 0), listOf("de.alt", "de.aus", "de.neu", "de.restore").map(::onHome))
+            // Unsichtbar installiert: vorgemerkt, beim Zurückkommen abgelegt
+            AppRepository.setHomeVisible(false)
+            add("de.spaeter", "Main"); install("de.spaeter")
+            Thread.sleep(1_200)
+            assertEquals(listOf("de.spaeter#0"), Prefs.newApps)
+            AppRepository.setHomeVisible(true)
+            await { onHome("de.spaeter") == 1 && Prefs.newApps.isEmpty() }
+        } finally { Prefs.addNewApps = false; Prefs.newApps = emptyList(); HomeStore.replace(HomeLayout()) }
     }
 }

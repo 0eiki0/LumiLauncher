@@ -171,6 +171,25 @@ object AppRepository {
             .sortedWith(compareBy(collator) { it.label })
     }
 
+    /** Neue App: vormerken und ablegen, sobald sie eingelesen ist. Vorgemerkt bleibt sie auch, wenn Lumi vorher beendet wird. */
+    internal fun installed(packageName: String, user: UserHandle) {
+        Prefs.newApps = (Prefs.newApps + "$packageName#${userManager.getSerialNumberForUser(user)}").distinct()
+        changed(packageName, user)
+    }
+
+    private fun placeNewApps(list: List<AppEntry>) {
+        val waiting = Prefs.newApps.filter { new ->
+            val name = new.substringBefore('#')
+            val user = userManager.getUserForSerialNumber(new.substringAfter('#').toLongOrNull() ?: -1) ?: return@filter false
+            // Leer: hat kein Icon (z. B. eine Tastatur) oder ist schon wieder weg. null: gerade nicht lesbar.
+            val key = findActivities(name, user)?.let { it.firstOrNull()?.first ?: return@filter false }
+            if (key == null || list.none { it.key == key }) return@filter true
+            if (Prefs.addNewApps && key !in Prefs.hiddenApps) HomeStore.addApp(key)
+            false
+        }
+        Prefs.newApps = waiting
+    }
+
     /** Ein Paket hat sich geändert: nur dessen Icons neu zeichnen. */
     private fun changed(packageName: String?, user: UserHandle?) {
         changes += if (user != null) Change(packageName, user, redraw = true) else Change(null, null, redraw = true)
@@ -234,6 +253,7 @@ object AppRepository {
             if (!Prefs.homeInitialized && list.isNotEmpty()) {
                 withContext(Dispatchers.Main) { HomeStore.applyDefaults(list) }
             }
+            if (Prefs.newApps.isNotEmpty()) withContext(Dispatchers.Main) { placeNewApps(list) }
             loadPinned()
             storeIcons()
         }

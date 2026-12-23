@@ -35,6 +35,7 @@ Keine Werbung, kein Konto, keine Suchleiste im Weg.
 - **Widgets:** jedes Android-Widget hinzufügen, verschieben, in der Höhe ändern und entfernen.
 - **App-Symbole nach Wunsch:** Größe, Namen, einfarbige Icons, eigene App-Namen, ausgeblendete Apps.
 - **Benachrichtigungen am Icon** als Punkt oder Zahl, Farbe frei wählbar.
+- **Neue Apps** landen auf Wunsch sofort auf dem Homescreen oder nur in der App-Übersicht.
 - **Verknüpfungen aus anderen Apps**, zum Beispiel eine Webseite aus Chrome.
 
 ### Auf einen Blick

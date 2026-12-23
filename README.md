@@ -35,6 +35,7 @@ No ads, no account, no search bar in the way.
 - **Widgets:** add any Android widget, then move it, change its height or remove it.
 - **App icons your way:** size, labels, single-colour icons, custom names, hidden apps.
 - **Notification badges** as a dot or a number, in a colour of your choice.
+- **New apps** go straight to the home screen or only to the app drawer, as you like.
 - **Shortcuts from other apps**, such as a web page added to the home screen from Chrome.
 
 ### At a glance
