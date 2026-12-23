@@ -32,7 +32,7 @@ data class VpnInfo(
     val error: String? = null,
     /** VPN Warden meldet Änderungen von selbst, siehe [VpnStatus.observe]. */
     val pushes: Boolean = false,
-    /** false im Energiesparmodus: dann wird die Datenrate nicht gemessen. */
+    /** false, wenn abgeschaltet oder im Energiesparmodus: dann wird die Datenrate nicht gemessen. */
     val showRate: Boolean = true,
 ) {
     enum class Source { WARDEN, SYSTEM }
@@ -54,8 +54,11 @@ object VpnStatus {
     fun hasPermission(context: Context): Boolean =
         context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
 
-    /** Status von VPN Warden, falls installiert und erlaubt; sonst nur, ob Android ein VPN meldet. */
-    fun read(context: Context): VpnInfo {
+    /**
+     * Status von VPN Warden, falls installiert und erlaubt; sonst nur, ob Android ein VPN meldet.
+     * [traffic]: auch die Datenmengen des Geräts lesen, falls VPN Warden sie nicht liefert.
+     */
+    fun read(context: Context, traffic: Boolean = true): VpnInfo {
         testSource?.let { return it(context) }
         if (hasPermission(context)) {
             val bundle = runCatching {
@@ -64,7 +67,7 @@ object VpnStatus {
             }.getOrNull()
             parse(bundle)?.let { return it }
         }
-        return system(context)
+        return system(context, traffic)
     }
 
     /**
@@ -109,15 +112,15 @@ object VpnStatus {
         )
     }
 
-    private fun system(context: Context): VpnInfo {
+    private fun system(context: Context, traffic: Boolean): VpnInfo {
         val cm = context.getSystemService(ConnectivityManager::class.java)
         @Suppress("DEPRECATION")
         val vpn = cm?.allNetworks?.any { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true } == true
         return VpnInfo(
             source = VpnInfo.Source.SYSTEM,
             state = if (vpn) VpnState.PROTECTED else VpnState.OFF,
-            rxTotal = TrafficStats.getTotalRxBytes().coerceAtLeast(0),
-            txTotal = TrafficStats.getTotalTxBytes().coerceAtLeast(0),
+            rxTotal = if (traffic) TrafficStats.getTotalRxBytes().coerceAtLeast(0) else 0,
+            txTotal = if (traffic) TrafficStats.getTotalTxBytes().coerceAtLeast(0) else 0,
         )
     }
 }

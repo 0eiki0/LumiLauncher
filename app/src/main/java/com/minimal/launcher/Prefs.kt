@@ -72,6 +72,8 @@ object Prefs {
     /** VPN-Anzeige im Kopfbereich. */
     var vpnEnabled by boolPref("vpn_panel", true)
     var vpnScale by intPref("vpn_scale", 100)
+    /** Datenrate und Datenmenge zeigen. Aus: sie werden auch nicht gemessen. */
+    var vpnShowRate by boolPref("vpn_rate", true)
     /** Wie oft die VPN-Anzeige bei stehender Verbindung abfragt (Sekunden). */
     var vpnIntervalSec by intPref("vpn_interval", 2)
     /** Wetter neu laden, wenn es älter ist als … (Minuten). */
