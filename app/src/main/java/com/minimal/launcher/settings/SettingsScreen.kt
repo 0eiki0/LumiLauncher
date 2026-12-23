@@ -377,6 +377,13 @@ private fun LazyListScope.homePage() {
             SliderRow("Plätze im Dock", Prefs.dockSize.toFloat(), 0f..6f, steps = 5, label = if (Prefs.dockSize == 0) "aus" else "${Prefs.dockSize}", onFinished = ::normalizeHome) {
                 Prefs.dockSize = it.roundToInt()
             }
+            if (Prefs.dockSize > 0) {
+                val d = Prefs.dockOffsetDp
+                SliderRow("Höhe des Docks", d.toFloat(), -25f..60f, steps = 16, label = if (d == 0) "Standard" else if (d > 0) "$d höher" else "${-d} tiefer") {
+                    Prefs.dockOffsetDp = (it / 5).roundToInt() * 5
+                }
+                Hint("Links näher am unteren Rand, rechts höher. Die Apps darüber rücken entsprechend mit.")
+            }
         }
     }
     item {
@@ -430,7 +437,8 @@ private fun GridPreview() {
                 .clip(RoundedCornerShape(22.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .border(2.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(22.dp))
-                .padding(horizontal = 10.dp, vertical = 14.dp),
+                // Dock-Höhe im Maßstab der Vorschau
+                .padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 14.dp + if (dock > 0) (Prefs.dockOffsetDp * 0.36f).dp else 0.dp),
         ) {
             Column(Modifier.weight(1f).fillMaxWidth()) {
                 if (header > 0) {

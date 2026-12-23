@@ -38,6 +38,8 @@ object Prefs {
     var columns by intPref("columns", 4, 2..10)
     var rows by intPref("rows", 5, 2..12)
     var dockSize by intPref("dock_size", 4, 0..10)
+    /** Dock höher (positiv) oder näher am unteren Rand (negativ), in dp. */
+    var dockOffsetDp by intPref("dock_offset", 0, -25..60)
     var headerRows by intPref("header_rows", 2)
     var homeLayoutJson by stringPref("home_layout", "")
     var iconSizeDp by intPref("icon_size", 56, 20..200)

@@ -1,5 +1,8 @@
 package com.minimal.launcher.ui
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -258,8 +261,14 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
                         onDown = { expandNotifications(context) },
                         onLongPress = { homeMenu = true },
                     )
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 10.dp),
+                    .padding(
+                        start = 8.dp, end = 8.dp, top = 4.dp,
+                        bottom = dockBottom(
+                            navigation = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                            buttons = WindowInsets.tappableElement.asPaddingValues().calculateBottomPadding(),
+                            offset = if (Prefs.dockSize > 0) Prefs.dockOffsetDp.dp else 0.dp,
+                        ),
+                    ),
             ) {
                 PageIndicator(
                     count = layout.pageCount,
@@ -380,3 +389,9 @@ private fun DragOverlay(state: DragState, apps: Map<String, AppEntry>) {
         }
     }
 }
+
+/**
+ * Abstand des Docks vom unteren Rand. Bei der Gestensteuerung darf es bis neben den Strich rutschen,
+ * aber nie hinter die Tasten ([buttons]) der Drei-Tasten-Navigation.
+ */
+internal fun dockBottom(navigation: Dp, buttons: Dp, offset: Dp): Dp = maxOf(navigation + 10.dp + offset, buttons, 0.dp)
