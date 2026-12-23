@@ -205,6 +205,12 @@ internal fun WeatherIntervalSettings() {
 
 @Composable
 internal fun VpnIntervalSettings() {
+    SwitchRow(
+        "Datenrate anzeigen",
+        "Aus: nur Status, Verbindung und Netz. Die Datenrate wird dann auch nicht gemessen, das spart Akku.",
+        Prefs.vpnShowRate,
+    ) { Prefs.vpnShowRate = it }
+    if (!Prefs.vpnShowRate) return // ohne Datenrate gibt es keinen Takt
     IntervalChoice(
         "Aktualisieren alle",
         "Gilt bei verbundenem VPN in den ersten 15 Sekunden auf dem Homescreen, danach höchstens alle 15 Sekunden. Im Energiesparmodus wird keine Datenrate gemessen.",

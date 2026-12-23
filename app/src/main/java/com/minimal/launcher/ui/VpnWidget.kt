@@ -61,24 +61,27 @@ fun rememberVpnInfo(active: () -> Boolean = { true }): State<VpnInfo?> {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val meter = remember { RateMeter() }
     val isActive by rememberUpdatedState(active)
-    return produceState<VpnInfo?>(null, lifecycle) {
+    val wanted = Prefs.vpnShowRate // beim Umschalten sofort neu lesen
+    return produceState<VpnInfo?>(null, lifecycle, wanted) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             val since = SystemClock.elapsedRealtime()
             val changed = Channel<Unit>(Channel.CONFLATED)
             val stopObserving = VpnStatus.observe(context) { changed.trySend(Unit) }
             try { while (true) {
                 snapshotFlow { isActive() }.first { it }
-                val saving = Power.saving(context)
-                val info = withContext(Dispatchers.IO) { meter.apply(VpnStatus.read(context)) }.copy(showRate = !saving)
+                val rate = wanted && !Power.saving(context)
+                val info = withContext(Dispatchers.IO) {
+                    VpnStatus.read(context, traffic = rate).let { if (rate) meter.apply(it) else it }
+                }.copy(showRate = rate)
                 snapshotFlow { isActive() }.first { it }
                 value = info
                 val connected = info.state == VpnState.PROTECTED || info.state == VpnState.PARTIAL
                 // Liegt das Handy nur offen da, seltener: jede Messung weckt den Bildschirm aus der Ruherate
                 val idle = SystemClock.elapsedRealtime() - since > VPN_FAST_MS
                 // Erste Messung nach einer Pause: gleich noch einmal messen, erst dann steht die Datenrate fest
-                if (!saving && info.rxRate == null && (connected || info.source == VpnInfo.Source.SYSTEM)) { delay(1_000); continue }
+                if (rate && info.rxRate == null && (connected || info.source == VpnInfo.Source.SYSTEM)) { delay(1_000); continue }
                 val wait = vpnWaitMs(
-                    connected, saving, idle, pushes = info.pushes && stopObserving != null, interval = Prefs.vpnIntervalSec * 1000L,
+                    connected, rate, idle, pushes = info.pushes && stopObserving != null, interval = Prefs.vpnIntervalSec * 1000L,
                 )
                 withTimeoutOrNull(wait) { changed.receive() }
             } } finally { stopObserving?.invoke() }
@@ -86,12 +89,12 @@ fun rememberVpnInfo(active: () -> Boolean = { true }): State<VpnInfo?> {
     }
 }
 
-/** Zeit bis zur nächsten Abfrage. [interval]: vom Nutzer eingestellter Takt. */
-internal fun vpnWaitMs(connected: Boolean, saving: Boolean, idle: Boolean, pushes: Boolean, interval: Long): Long = when {
+/** Zeit bis zur nächsten Abfrage. [rate]: Datenrate messen. [interval]: vom Nutzer eingestellter Takt. */
+internal fun vpnWaitMs(connected: Boolean, rate: Boolean, idle: Boolean, pushes: Boolean, interval: Long): Long = when {
     // Keine Datenrate zu messen, und Änderungen meldet VPN Warden selbst. Ab und zu trotzdem nachsehen:
     // wird VPN Warden beendet, meldet es das nicht.
-    pushes && (!connected || saving) -> 60_000L
-    idle || saving -> maxOf(interval, 15_000L)
+    pushes && (!connected || !rate) -> 60_000L
+    idle || !rate -> maxOf(interval, 15_000L)
     connected -> interval
     else -> maxOf(interval, 5_000L)
 }
@@ -140,8 +143,8 @@ internal fun VpnInfo.detailLine(now: Long = System.currentTimeMillis()): String?
     return when (state) {
         VpnState.PROTECTED, VpnState.PARTIAL -> buildList {
             if (upSince > 0) add("seit ${formatDuration(now - upSince)}")
-            add(formatBytes(rxTotal + txTotal))
-        }.joinToString(" · ")
+            if (showRate) add(formatBytes(rxTotal + txTotal))
+        }.joinToString(" · ").ifEmpty { null }
         VpnState.BLOCKED, VpnState.OFF -> if (automatic) "Automatik an" else error
         VpnState.CONNECTING -> null
     }

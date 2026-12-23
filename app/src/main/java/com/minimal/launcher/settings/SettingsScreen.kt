@@ -507,7 +507,7 @@ private fun LazyListScope.vpnPage() {
     }
     item { Card("Datenquelle") { VpnSourceSettings() } }
     if (Prefs.vpnEnabled) item { Card("Darstellung") { VpnAppearanceSettings() } }
-    if (Prefs.vpnEnabled) item { Card("Aktualisierung") { VpnIntervalSettings() } }
+    if (Prefs.vpnEnabled) item { Card("Datenrate") { VpnIntervalSettings() } }
 }
 
 private fun LazyListScope.newsPage() {
