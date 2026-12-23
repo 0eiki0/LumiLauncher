@@ -1,5 +1,6 @@
 package com.minimal.launcher.ui
 
+import com.minimal.launcher.tr
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,10 +32,10 @@ fun UpdateChip() {
     val context = LocalContext.current
     val state = Updater.state
     val text = when {
-        state is UpdateState.Moved -> "LumiLauncher ist umgezogen – neue App als Standard festlegen"
-        state is UpdateState.Ready && state.newPackage != null -> "LumiLauncher zieht um – tippen für Details"
-        state is UpdateState.NeedsConfirmation -> "Update auf ${state.release.version} – tippen zum Bestätigen"
-        state is UpdateState.Available && (!Prefs.autoUpdate || Updater.waitingForWifi || Updater.declined) -> "LumiLauncher ${state.release.version} ist verfügbar"
+        state is UpdateState.Moved -> tr("LumiLauncher ist umgezogen – neue App als Standard festlegen", "LumiLauncher has moved – set the new app as default")
+        state is UpdateState.Ready && state.newPackage != null -> tr("LumiLauncher zieht um – tippen für Details", "LumiLauncher is moving – tap for details")
+        state is UpdateState.NeedsConfirmation -> tr("Update auf ${state.release.version} – tippen zum Bestätigen", "Update to ${state.release.version} – tap to confirm")
+        state is UpdateState.Available && (!Prefs.autoUpdate || Updater.waitingForWifi || Updater.declined) -> tr("LumiLauncher ${state.release.version} ist verfügbar", "LumiLauncher ${state.release.version} is available")
         else -> return
     }
     Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(top = 4.dp), contentAlignment = Alignment.TopCenter) {
@@ -79,7 +80,7 @@ fun MigrationChip() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "Layout aus der alten Version übernehmen",
+                tr("Layout aus der alten Version übernehmen", "Restore the layout from the old version"),
                 color = Color.White, fontSize = 13.sp,
                 modifier = Modifier
                     .clickable {
@@ -102,7 +103,7 @@ fun MigrationChip() {
 fun WidgetsPausedChip() {
     Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(top = 4.dp), contentAlignment = Alignment.TopCenter) {
         Text(
-            "Nach Abstürzen ohne Widgets gestartet – tippen zum Einschalten",
+            tr("Nach Abstürzen ohne Widgets gestartet – tippen zum Einschalten", "Started without widgets after crashes – tap to turn them on"),
             color = Color.White,
             fontSize = 13.sp,
             modifier = Modifier

@@ -1,5 +1,6 @@
 package com.minimal.launcher.ui
 
+import com.minimal.launcher.tr
 import androidx.compose.runtime.State
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -110,13 +111,13 @@ internal fun VpnState.color(): Color = when (this) {
 }
 
 internal fun VpnInfo.title(): String = when (source) {
-    VpnInfo.Source.SYSTEM -> if (state == VpnState.OFF) "VPN aus" else "VPN aktiv"
+    VpnInfo.Source.SYSTEM -> if (state == VpnState.OFF) tr("VPN aus", "VPN off") else tr("VPN aktiv", "VPN active")
     VpnInfo.Source.WARDEN -> when (state) {
-        VpnState.PROTECTED -> "Geschützt"
-        VpnState.PARTIAL -> "Teilweise geschützt"
-        VpnState.CONNECTING -> "Verbinde …"
-        VpnState.BLOCKED -> "Internet gesperrt"
-        VpnState.OFF -> "Nicht verbunden"
+        VpnState.PROTECTED -> tr("Geschützt", "Protected")
+        VpnState.PARTIAL -> tr("Teilweise geschützt", "Partly protected")
+        VpnState.CONNECTING -> tr("Verbinde …", "Connecting …")
+        VpnState.BLOCKED -> tr("Internet gesperrt", "Internet blocked")
+        VpnState.OFF -> tr("Nicht verbunden", "Not connected")
     }
 }
 
@@ -124,8 +125,8 @@ internal fun VpnInfo.title(): String = when (source) {
 internal fun VpnInfo.subtitle(): String? = buildList {
     connection?.let { add(it) }
     when (networkType) {
-        "wifi" -> add(network ?: "WLAN")
-        "mobile" -> add("Mobilfunk")
+        "wifi" -> add(network ?: tr("WLAN", "Wi-Fi"))
+        "mobile" -> add(tr("Mobilfunk", "Mobile data"))
         else -> network?.let { add(it) }
     }
 }.joinToString(" · ").ifEmpty { if (source == VpnInfo.Source.SYSTEM && state == VpnState.OFF) null else if (source == VpnInfo.Source.SYSTEM) "Android" else null }
@@ -142,10 +143,10 @@ internal fun VpnInfo.detailLine(now: Long = System.currentTimeMillis()): String?
     if (source != VpnInfo.Source.WARDEN) return null
     return when (state) {
         VpnState.PROTECTED, VpnState.PARTIAL -> buildList {
-            if (upSince > 0) add("seit ${formatDuration(now - upSince)}")
+            if (upSince > 0) add(tr("seit ${formatDuration(now - upSince)}", "for ${formatDuration(now - upSince)}"))
             if (showRate) add(formatBytes(rxTotal + txTotal))
         }.joinToString(" · ").ifEmpty { null }
-        VpnState.BLOCKED, VpnState.OFF -> if (automatic) "Automatik an" else error
+        VpnState.BLOCKED, VpnState.OFF -> if (automatic) tr("Automatik an", "Automatic mode on") else error
         VpnState.CONNECTING -> null
     }
 }

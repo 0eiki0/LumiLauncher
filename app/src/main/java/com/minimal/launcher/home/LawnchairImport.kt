@@ -1,5 +1,6 @@
 package com.minimal.launcher.home
 
+import com.minimal.launcher.tr
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -44,7 +45,7 @@ object LawnchairImport {
     private const val TYPE_DEEP_SHORTCUT = 6
 
     fun read(context: Context, uri: Uri, resolver: Resolver): Result {
-        val input = context.contentResolver.openInputStream(uri) ?: error("Datei kann nicht geöffnet werden")
+        val input = context.contentResolver.openInputStream(uri) ?: error(tr("Datei kann nicht geöffnet werden", "The file cannot be opened"))
         return input.use { read(it, File(context.cacheDir, "lawnchair-import"), resolver) }
     }
 
@@ -70,7 +71,7 @@ object LawnchairImport {
                     }
                 }
             }
-            if (dbFiles.isEmpty()) error("Das ist keine Lawnchair-Sicherung (launcher.db fehlt).")
+            if (dbFiles.isEmpty()) error(tr("Das ist keine Lawnchair-Sicherung (launcher.db fehlt).", "This is not a Lawnchair backup (launcher.db is missing)."))
             val info = parsePrefs(prefsXml)
             val db = dbFiles["launcher.db"] ?: info.dbName?.let { dbFiles[it] } ?: dbFiles.values.first()
             return SQLiteDatabase.openDatabase(db.path, null, SQLiteDatabase.OPEN_READONLY).use {
@@ -146,7 +147,7 @@ object LawnchairImport {
 
         fun resolveApp(r: Row): String? {
             if (r.type != TYPE_APP && r.type != TYPE_SHORTCUT) {
-                if (r.type == TYPE_DEEP_SHORTCUT) skipped += "${r.title} (Verknüpfung)"
+                if (r.type == TYPE_DEEP_SHORTCUT) skipped += tr("${r.title} (Verknüpfung)", "${r.title} (shortcut)")
                 return null
             }
             val intent = r.intent?.let { runCatching { Intent.parseUri(it, 0) }.getOrNull() }
@@ -176,7 +177,7 @@ object LawnchairImport {
                         when (keys.size) {
                             0 -> null
                             1 -> AppItem(keys[0]).also { apps++ }
-                            else -> FolderItem("lc${r.id}", r.title.ifEmpty { "Ordner" }, keys).also { folders++; apps += keys.size }
+                            else -> FolderItem("lc${r.id}", r.title.ifEmpty { tr("Ordner", "Folder") }, keys).also { folders++; apps += keys.size }
                         }
                     }
                     TYPE_WIDGET, TYPE_CUSTOM_WIDGET -> { widgets++; null }

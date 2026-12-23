@@ -48,7 +48,7 @@ import org.robolectric.annotation.Config
 /** Wischen zwischen den Seiten, Home-Taste und Ziehen über mehrere Seiten. */
 @RunWith(RobolectricTestRunner::class)
 @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "w411dp-h923dp-420dpi")
+@Config(sdk = [36], qualifiers = "de-w411dp-h923dp-420dpi")
 class SwipeTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val home = MutableSharedFlow<Unit>(extraBufferCapacity = 1)

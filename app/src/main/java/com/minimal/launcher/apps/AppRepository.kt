@@ -1,5 +1,6 @@
 package com.minimal.launcher.apps
 
+import com.minimal.launcher.tr
 import com.minimal.launcher.ui.BADGE_COLOR_ICON
 import com.minimal.launcher.ui.IconColors
 import kotlinx.coroutines.sync.withLock
@@ -448,7 +449,7 @@ object AppRepository {
     fun launch(app: AppEntry, origin: LaunchOrigin? = null) {
         if (app.shortcutId != null) {
             runCatching { launcherApps.startShortcut(app.packageName, app.shortcutId, origin?.bounds, origin?.options(), app.user) }
-                .onFailure { Toast.makeText(context, "„${app.label}“ ist nicht mehr verfügbar", Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context, tr("„${app.label}“ ist nicht mehr verfügbar", "“${app.label}” is no longer available"), Toast.LENGTH_SHORT).show() }
             return
         }
         runCatching { launcherApps.startMainActivity(app.component, app.user, origin?.bounds, origin?.options()) }

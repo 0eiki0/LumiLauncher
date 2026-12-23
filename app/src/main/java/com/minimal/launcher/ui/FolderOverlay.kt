@@ -1,5 +1,6 @@
 package com.minimal.launcher.ui
 
+import com.minimal.launcher.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -121,10 +122,10 @@ private fun FolderPanel(folder: FolderItem, apps: Map<String, AppEntry>, blur: B
             itemsIndexed(entries, key = { i, e -> "$i:${e.first}" }) { _, (key, app) ->
                 Box(contentAlignment = Alignment.Center) {
                     AppIcon(app, 52.dp, showLabel = true, onLaunched = onClose, drag = drag, folderId = folder.id) { dismiss ->
-                        MenuItem("Nach links") { dismiss(); HomeStore.update { it.moveInFolder(folder.id, key, -1) } }
-                        MenuItem("Nach rechts") { dismiss(); HomeStore.update { it.moveInFolder(folder.id, key, 1) } }
-                        MenuItem("Aus Ordner nehmen") { dismiss(); HomeStore.update { it.takeOutOfFolder(folder.id, key, HomeStore.grid) } }
-                        MenuItem("App-Info") { dismiss(); AppRepository.openAppInfo(app) }
+                        MenuItem(tr("Nach links", "Move left")) { dismiss(); HomeStore.update { it.moveInFolder(folder.id, key, -1) } }
+                        MenuItem(tr("Nach rechts", "Move right")) { dismiss(); HomeStore.update { it.moveInFolder(folder.id, key, 1) } }
+                        MenuItem(tr("Aus Ordner nehmen", "Take out of folder")) { dismiss(); HomeStore.update { it.takeOutOfFolder(folder.id, key, HomeStore.grid) } }
+                        MenuItem(tr("App-Info", "App info")) { dismiss(); AppRepository.openAppInfo(app) }
                     }
                 }
             }

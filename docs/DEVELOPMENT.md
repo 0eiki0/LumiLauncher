@@ -30,6 +30,10 @@ To test the import with your own Lawnchair backup (the file is not copied into t
 ./gradlew testDebugUnitTest -Plawnchair.backup=/path/to/backup.lawnchairbackup -Pshots.dir=/tmp/shots
 ```
 
+## Texts
+
+Every text in the interface is written in both languages right where it is used: `tr("Deutsch", "English")`. Do not store the result in a constant, or switching the language has no effect. `LanguageTest` goes through all settings pages and fails if German text is left in the English version.
+
 ## Project structure
 
 ```

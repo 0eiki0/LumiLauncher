@@ -62,6 +62,8 @@ object NewsRepository {
         Feed("BBC News", "https://feeds.bbci.co.uk/news/world/rss.xml"),
     )
     val DefaultFeeds = Presets.take(3)
+    /** Erste Quellen, wenn Lumi beim allerersten Start auf Englisch läuft. */
+    val EnglishFeeds = Presets.takeLast(1)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(NewsState())

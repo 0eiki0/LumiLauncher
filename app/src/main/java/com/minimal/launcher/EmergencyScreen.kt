@@ -27,7 +27,7 @@ import kotlin.system.exitProcess
 class EmergencyScreen(private val activity: Activity) {
     private val handler = Handler(Looper.getMainLooper())
     private val status = text("", 14f)
-    private val update = button("Nach Update suchen") { onUpdateClick() }
+    private val update = button(tr("Nach Update suchen", "Check for updates")) { onUpdateClick() }
     val view: View = build()
 
     private var searched = false
@@ -67,13 +67,13 @@ class EmergencyScreen(private val activity: Activity) {
                 v.setPadding(b.left + dp(16), b.top + dp(12), b.right + dp(16), b.bottom)
                 insets
             }
-            addView(text("Lumi ist mehrmals abgestürzt", 22f))
-            addView(text("Das ist eine einfache Notfall-Startseite. Deine Anordnung und Einstellungen sind noch da.", 14f))
+            addView(text(tr("Lumi ist mehrmals abgestürzt", "Lumi has crashed several times"), 22f))
+            addView(text(tr("Das ist eine einfache Notfall-Startseite. Deine Anordnung und Einstellungen sind noch da.", "This is a simple emergency home screen. Your layout and settings are still there."), 14f))
             addView(status)
             addView(update)
-            addView(button("Homescreen neu versuchen") { restart() })
-            addView(button("Absturzbericht teilen") { share() })
-            addView(button("Anderen Launcher wählen") {
+            addView(button(tr("Homescreen neu versuchen", "Try the home screen again")) { restart() })
+            addView(button(tr("Absturzbericht teilen", "Share crash report")) { share() })
+            addView(button(tr("Anderen Launcher wählen", "Choose another launcher")) {
                 activity.startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             })
             addView(list, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
@@ -109,19 +109,19 @@ class EmergencyScreen(private val activity: Activity) {
         // Nicht auf den ausgeschalteten Bildschirm warten: die neue Version wird jetzt gebraucht
         if (s is UpdateState.Ready && s.newPackage == null && Prefs.autoUpdate) Updater.install(s)
         status.text = when (s) {
-            UpdateState.Checking -> "Suche nach Updates …"
-            UpdateState.UpToDate -> "Es gibt noch keine neuere Version."
-            is UpdateState.Available -> "Version ${s.release.version} ist verfügbar."
-            is UpdateState.Downloading -> "Lade Version ${s.release.version} … ${(s.progress * 100).toInt()} %"
-            is UpdateState.Installing -> "Installiere Version ${s.release.version} …"
-            is UpdateState.NeedsConfirmation -> "Das Update braucht deine Bestätigung."
+            UpdateState.Checking -> tr("Suche nach Updates …", "Checking for updates …")
+            UpdateState.UpToDate -> tr("Es gibt noch keine neuere Version.", "There is no newer version yet.")
+            is UpdateState.Available -> tr("Version ${s.release.version} ist verfügbar.", "Version ${s.release.version} is available.")
+            is UpdateState.Downloading -> tr("Lade Version ${s.release.version} … ${(s.progress * 100).toInt()} %", "Downloading version ${s.release.version} … ${(s.progress * 100).toInt()}%")
+            is UpdateState.Installing -> tr("Installiere Version ${s.release.version} …", "Installing version ${s.release.version} …")
+            is UpdateState.NeedsConfirmation -> tr("Das Update braucht deine Bestätigung.", "The update needs your confirmation.")
             is UpdateState.Failed -> s.message
-            else -> "Installiert: Version ${BuildConfig.VERSION_NAME}"
+            else -> tr("Installiert: Version ${BuildConfig.VERSION_NAME}", "Installed: version ${BuildConfig.VERSION_NAME}")
         }
         update.text = when (s) {
-            is UpdateState.Available, is UpdateState.Ready -> "Update installieren"
-            is UpdateState.NeedsConfirmation -> "Update bestätigen"
-            else -> "Nach Update suchen"
+            is UpdateState.Available, is UpdateState.Ready -> tr("Update installieren", "Install update")
+            is UpdateState.NeedsConfirmation -> tr("Update bestätigen", "Confirm update")
+            else -> tr("Nach Update suchen", "Check for updates")
         }
     }
 
@@ -133,7 +133,7 @@ class EmergencyScreen(private val activity: Activity) {
 
     private fun share() {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_SUBJECT, "LumiLauncher-Absturzberichte")
+            .putExtra(Intent.EXTRA_SUBJECT, tr("LumiLauncher-Absturzberichte", "LumiLauncher crash reports"))
             .putExtra(Intent.EXTRA_TEXT, CrashGuard.reports().joinToString("\n\n") { it.readText() })
         activity.startActivity(Intent.createChooser(send, null))
     }

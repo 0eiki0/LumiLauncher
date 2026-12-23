@@ -1,5 +1,6 @@
 package com.minimal.launcher.ui
 
+import com.minimal.launcher.tr
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -16,16 +17,16 @@ const val BADGE_COLOR_ICON = 1
 val DefaultBadgeColor = Color(0xFFE5484D)
 
 /** Vorgegebene Farben in der Auswahl. */
-val BadgePresets = listOf(
-    "Rot" to Color(0xFFE5484D),
+val BadgePresets get() = listOf(
+    tr("Rot", "Red") to Color(0xFFE5484D),
     "Orange" to Color(0xFFF76B15),
-    "Gelb" to Color(0xFFFFC53D),
-    "Grün" to Color(0xFF30A46C),
-    "Türkis" to Color(0xFF12A594),
-    "Blau" to Color(0xFF3E63DD),
-    "Lila" to Color(0xFF8E4EC6),
+    tr("Gelb", "Yellow") to Color(0xFFFFC53D),
+    tr("Grün", "Green") to Color(0xFF30A46C),
+    tr("Türkis", "Teal") to Color(0xFF12A594),
+    tr("Blau", "Blue") to Color(0xFF3E63DD),
+    tr("Lila", "Purple") to Color(0xFF8E4EC6),
     "Pink" to Color(0xFFD6409F),
-    "Weiß" to Color(0xFFFFFFFF),
+    tr("Weiß", "White") to Color(0xFFFFFFFF),
 )
 
 /** Farbe des Badges für eine App, je nach Einstellung. */

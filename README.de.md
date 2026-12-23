@@ -16,9 +16,9 @@ Keine Werbung, kein Konto, keine Suchleiste im Weg.
 
 ### [⬇ Neueste APK herunterladen](https://github.com/0eiki0/LumiLauncher/releases/latest)
 
-<img src="docs/images/home.webp" width="30%" alt="Homescreen mit Uhr, Wetter, VPN-Status und Apps">
-<img src="docs/images/weather.webp" width="30%" alt="Wettervorhersage für fünf Tage">
-<img src="docs/images/news.webp" width="30%" alt="News-Seite mit Schlagzeilen und Bildern">
+<img src="docs/images/de/home.webp" width="30%" alt="Homescreen mit Uhr, Wetter, VPN-Status und Apps">
+<img src="docs/images/de/weather.webp" width="30%" alt="Wettervorhersage für fünf Tage">
+<img src="docs/images/de/news.webp" width="30%" alt="News-Seite mit Schlagzeilen und Bildern">
 
 <sub>Echte App-Oberfläche mit erfundenen Beispiel-Apps und -Nachrichten.</sub>
 
@@ -40,17 +40,18 @@ Keine Werbung, kein Konto, keine Suchleiste im Weg.
 ### Auf einen Blick
 - **Uhr und Datum** groß und schlank.
 - **Wetter** von Open-Meteo, kostenlos und ohne Konto. Antippen zeigt die Vorhersage für fünf Tage.
-- **News-Seite** links vom Homescreen: Schlagzeilen aus beliebigen RSS- und Atom-Feeds, mit Bildern. Standardmäßig siehst du nur, was du noch nicht gesehen hast. Tagesschau, SPIEGEL und heise sind voreingestellt und austauschbar.
+- **News-Seite** links vom Homescreen: Schlagzeilen aus beliebigen RSS- und Atom-Feeds, mit Bildern. Standardmäßig siehst du nur, was du noch nicht gesehen hast. Voreingestellt sind Tagesschau, SPIEGEL und heise, auf Englisch BBC News. Alle sind austauschbar.
 - **VPN-Anzeige:** zeigt, ob ein VPN aktiv ist. Zusammen mit [VPN Warden](https://github.com/0eiki0/VPN-Warden) auch Verbindung, Netz und auf Wunsch die Datenrate.
 
 ### Im Alltag
 - **App-Übersicht** mit schneller, lokaler Suche. Enter öffnet den ersten Treffer.
 - **Import aus Lawnchair:** Seiten, Positionen, Ordner, Dock und eigene Namen aus einer `.lawnchairbackup`-Datei.
+- **Deutsch und Englisch.** Lumi richtet sich nach der Sprache deines Handys, oder du legst sie in den Einstellungen fest.
 - **Sicherer Start:** Nach mehreren Abstürzen startet Lumi ohne Widgets und, falls das nicht hilft, mit einer einfachen Notfall-Seite. Auch dort findest du alle deine Apps.
 
 <p align="center">
-  <img src="docs/images/folder.webp" width="30%" alt="Geöffneter Ordner">
-  <img src="docs/images/settings.webp" width="30%" alt="Einstellungen für Raster und Dock">
+  <img src="docs/images/de/folder.webp" width="30%" alt="Geöffneter Ordner">
+  <img src="docs/images/de/settings.webp" width="30%" alt="Einstellungen für Raster und Dock">
 </p>
 
 ## Installation

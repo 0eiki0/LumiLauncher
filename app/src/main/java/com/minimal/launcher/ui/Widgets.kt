@@ -1,5 +1,6 @@
 package com.minimal.launcher.ui
 
+import com.minimal.launcher.tr
 import android.appwidget.AppWidgetProviderInfo
 import android.content.res.Configuration
 import android.os.Bundle
@@ -81,7 +82,7 @@ fun WidgetArea(controller: WidgetController, editMode: Boolean) {
                             EditButton("−") { Prefs.resizeWidget(w.id, -24) }
                             EditButton("+") { Prefs.resizeWidget(w.id, 24) }
                             Spacer(Modifier.weight(1f))
-                            EditButton("Entfernen") { controller.remove(w.id) }
+                            EditButton(tr("Entfernen", "Remove")) { controller.remove(w.id) }
                         }
                         Spacer(Modifier.height(6.dp))
                     }
@@ -112,7 +113,7 @@ private fun HostedWidget(controller: WidgetController, id: Int, heightDp: Int) {
         val size = SizeF(maxWidth.value, maxHeight.value)
         val view = hosted
         if (view == null) {
-            Text("Widget nicht verfügbar", color = Color.White)
+            Text(tr("Widget nicht verfügbar", "Widget not available"), color = Color.White)
         } else {
             key(view) {
                 AndroidView(
@@ -140,10 +141,10 @@ fun HomeMenuSheet(
     onSettings: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        SheetItem("Widget hinzufügen", onAddWidget)
-        if (Prefs.widgets.isNotEmpty()) SheetItem("Widgets bearbeiten", onEditWidgets)
-        SheetItem("Hintergrundbild ändern", onWallpaper)
-        SheetItem("Lumi-Einstellungen", onSettings)
+        SheetItem(tr("Widget hinzufügen", "Add widget"), onAddWidget)
+        if (Prefs.widgets.isNotEmpty()) SheetItem(tr("Widgets bearbeiten", "Edit widgets"), onEditWidgets)
+        SheetItem(tr("Hintergrundbild ändern", "Change wallpaper"), onWallpaper)
+        SheetItem(tr("Lumi-Einstellungen", "Lumi Settings"), onSettings)
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
 }
@@ -178,7 +179,7 @@ fun WidgetPickerSheet(
         }
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Text("Widget hinzufügen", fontSize = 22.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+        Text(tr("Widget hinzufügen", "Add widget"), fontSize = 22.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
         LazyColumn(Modifier.heightIn(max = 640.dp)) {
             items(providers, key = { it.info.provider.flattenToString() + it.info.profile.hashCode() }) { option ->
                 WidgetProviderRow(option) { onPick(option.info) }

@@ -110,12 +110,12 @@ object CrashGuard {
 
     /** null: normales Ende, nicht festhalten. Java-Abstürze speichert schon der [Handler]. */
     internal fun exitTitle(reason: Int, importance: Int): String? = when (reason) {
-        ApplicationExitInfo.REASON_ANR -> "Lumi reagierte nicht mehr (ANR)"
-        ApplicationExitInfo.REASON_CRASH_NATIVE -> "Absturz in einer Systembibliothek"
-        ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "Lumi konnte nicht starten"
+        ApplicationExitInfo.REASON_ANR -> tr("Lumi reagierte nicht mehr (ANR)", "Lumi stopped responding (ANR)")
+        ApplicationExitInfo.REASON_CRASH_NATIVE -> tr("Absturz in einer Systembibliothek", "Crash in a system library")
+        ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> tr("Lumi konnte nicht starten", "Lumi could not start")
         // Im Hintergrund ist das normal
         ApplicationExitInfo.REASON_LOW_MEMORY ->
-            if (importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE) "Wegen Speichermangel beendet" else null
+            if (importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE) tr("Wegen Speichermangel beendet", "Closed because memory was low") else null
         else -> null
     }
 

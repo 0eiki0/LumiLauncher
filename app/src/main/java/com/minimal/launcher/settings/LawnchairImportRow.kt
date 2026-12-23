@@ -1,5 +1,6 @@
 package com.minimal.launcher.settings
 
+import com.minimal.launcher.tr
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,44 +52,44 @@ fun LawnchairImportRow(apps: List<AppEntry>) {
             }
             runCatching { withContext(Dispatchers.IO) { LawnchairImport.read(context, uri, resolver) } }
                 .onSuccess { result = it }
-                .onFailure { error = it.message ?: "Die Datei konnte nicht gelesen werden." }
+                .onFailure { error = it.message ?: tr("Die Datei konnte nicht gelesen werden.", "The file could not be read.") }
             busy = false
         }
     }
 
     Column {
         Text(
-            "In Lawnchair eine Sicherung erstellen (Einstellungen → Sichern) und die .lawnchairbackup-Datei hier auswählen. " +
-                "Übernommen werden Seiten, Positionen, Lücken, Ordner, Dock, Rastergröße und eigene App-Namen.",
+            tr("In Lawnchair eine Sicherung erstellen (Einstellungen → Sichern) und die .lawnchairbackup-Datei hier auswählen. ", "Create a backup in Lawnchair (Settings → Backup) and choose the .lawnchairbackup file here. ") +
+                tr("Übernommen werden Seiten, Positionen, Lücken, Ordner, Dock, Rastergröße und eigene App-Namen.", "Pages, positions, gaps, folders, dock, grid size and custom app names are imported."),
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(8.dp))
         Button(enabled = !busy && apps.isNotEmpty(), onClick = { picker.launch(arrayOf("*/*")) }) {
-            Text(if (busy) "Wird gelesen …" else "Lawnchair-Sicherung importieren")
+            Text(if (busy) tr("Wird gelesen …", "Reading …") else tr("Lawnchair-Sicherung importieren", "Import Lawnchair backup"))
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
-        if (done) Text("Anordnung übernommen ✓", color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
+        if (done) Text(tr("Anordnung übernommen ✓", "Layout imported ✓"), color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
     }
 
     result?.let { r ->
         AlertDialog(
             onDismissRequest = { result = null },
-            title = { Text("Anordnung übernehmen?") },
+            title = { Text(tr("Anordnung übernehmen?", "Import layout?")) },
             text = {
                 Column {
                     val dock = r.layout.dockItems.size
-                    Text("${r.layout.pageCount} Seiten · Raster ${r.grid.columns} × ${r.grid.rows}")
-                    Text("${r.apps} Apps, davon ${r.folders} Ordner" + if (dock > 0) " · $dock im Dock" else "")
+                    Text(tr("${r.layout.pageCount} Seiten · Raster ${r.grid.columns} × ${r.grid.rows}", "${r.layout.pageCount} ${if (r.layout.pageCount == 1) "page" else "pages"} · grid ${r.grid.columns} × ${r.grid.rows}"))
+                    Text(tr("${r.apps} Apps, davon ${r.folders} Ordner", "${r.apps} apps, ${r.folders} ${if (r.folders == 1) "folder" else "folders"}") + if (dock > 0) tr(" · $dock im Dock", " · $dock in the dock") else "")
                     if (r.skipped.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
-                        Text("Nicht installiert / übersprungen (${r.skipped.size}): " + r.skipped.take(8).joinToString() +
+                        Text(tr("Nicht installiert / übersprungen (${r.skipped.size}): ", "Not installed / skipped (${r.skipped.size}): ") + r.skipped.take(8).joinToString() +
                             if (r.skipped.size > 8) " …" else "", fontSize = 13.sp)
                     }
-                    if (r.labels.isNotEmpty()) Text("${r.labels.size} eigene App-Namen", fontSize = 13.sp)
-                    if (r.widgets > 0) Text("${r.widgets} Widgets bitte neu hinzufügen.", fontSize = 13.sp)
+                    if (r.labels.isNotEmpty()) Text(tr("${r.labels.size} eigene App-Namen", "${r.labels.size} custom app names"), fontSize = 13.sp)
+                    if (r.widgets > 0) Text(tr("${r.widgets} Widgets bitte neu hinzufügen.", "Please add ${r.widgets} widgets again."), fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
-                    Text("Deine aktuelle Anordnung wird ersetzt.", fontSize = 13.sp)
+                    Text(tr("Deine aktuelle Anordnung wird ersetzt.", "Your current layout will be replaced."), fontSize = 13.sp)
                 }
             },
             confirmButton = {
@@ -104,9 +105,9 @@ fun LawnchairImportRow(apps: List<AppEntry>) {
                     }
                     result = null
                     done = true
-                }) { Text("Übernehmen") }
+                }) { Text(tr("Übernehmen", "Apply")) }
             },
-            dismissButton = { TextButton(onClick = { result = null }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { result = null }) { Text(tr("Abbrechen", "Cancel")) } },
         )
     }
 }

@@ -30,6 +30,10 @@ Den Import mit einer eigenen Lawnchair-Sicherung prüfen (die Datei wird nicht i
 ./gradlew testDebugUnitTest -Plawnchair.backup=/pfad/zur/Sicherung.lawnchairbackup -Pshots.dir=/tmp/shots
 ```
 
+## Texte
+
+Jeder Text der Oberfläche steht in beiden Sprachen direkt an seiner Stelle: `tr("Deutsch", "English")`. Das Ergebnis nicht in einer Konstanten speichern, sonst wirkt ein Sprachwechsel nicht. `LanguageTest` geht alle Einstellungsseiten durch und schlägt fehl, wenn in der englischen Version Deutsch stehen bleibt.
+
 ## Projektstruktur
 
 ```
