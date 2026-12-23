@@ -1,5 +1,6 @@
 package com.minimal.launcher.widgets
 
+import com.minimal.launcher.tr
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetProviderInfo
@@ -51,7 +52,7 @@ internal open class SafeWidgetView(context: Context) : AppWidgetHostView(context
         guard("update") { super.updateAppWidget(remoteViews) }
     }
 
-    override fun getErrorView(): View = messageView(context, "Widget-Fehler")
+    override fun getErrorView(): View = messageView(context, tr("Widget-Fehler", "Widget error"))
 
     private inline fun guard(step: String, onError: () -> Unit = {}, block: () -> Unit) {
         try {

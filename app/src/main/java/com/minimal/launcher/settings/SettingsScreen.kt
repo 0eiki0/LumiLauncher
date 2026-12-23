@@ -1,5 +1,14 @@
 package com.minimal.launcher.settings
 
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.RadioButton
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.foundation.selection.selectable
+import com.minimal.launcher.Lang
+import com.minimal.launcher.tr
 import androidx.compose.foundation.layout.offset
 import android.app.Activity
 import androidx.activity.compose.BackHandler
@@ -82,19 +91,22 @@ import kotlin.math.roundToInt
 import com.minimal.launcher.ui.isBlurSupported
 
 /** Unterseiten der Einstellungen. */
-enum class SettingsPage(val title: String, val icon: ImageVector) {
-    Home("Homescreen", Icons.Outlined.Home),
-    Symbols("App-Symbole", Icons.Outlined.Apps),
-    Weather("Wetter", Icons.Outlined.Cloud),
-    News("News", Icons.Outlined.Newspaper),
-    Vpn("VPN-Anzeige", Icons.Outlined.VpnKey),
-    Hidden("Ausgeblendete Apps", Icons.Outlined.VisibilityOff),
-    Import("Von Lawnchair übernehmen", Icons.Outlined.MoveToInbox),
-    Updates("Updates", Icons.Outlined.SystemUpdate),
-    Backup("Sicherung", Icons.Outlined.SettingsBackupRestore),
-    Crashes("Abstürze", Icons.Outlined.BugReport),
-    Help("Bedienung", Icons.Outlined.TouchApp),
+enum class SettingsPage(private val de: String, private val en: String, val icon: ImageVector) {
+    Home("Homescreen", "Home screen", Icons.Outlined.Home),
+    Symbols("App-Symbole", "App icons", Icons.Outlined.Apps),
+    Weather("Wetter", "Weather", Icons.Outlined.Cloud),
+    News("News", "News", Icons.Outlined.Newspaper),
+    Vpn("VPN-Anzeige", "VPN status", Icons.Outlined.VpnKey),
+    Hidden("Ausgeblendete Apps", "Hidden apps", Icons.Outlined.VisibilityOff),
+    Import("Von Lawnchair übernehmen", "Import from Lawnchair", Icons.Outlined.MoveToInbox),
+    Updates("Updates", "Updates", Icons.Outlined.SystemUpdate),
+    Backup("Sicherung", "Backup", Icons.Outlined.SettingsBackupRestore),
+    Crashes("Abstürze", "Crashes", Icons.Outlined.BugReport),
+    Language("Sprache · Language", "Language · Sprache", Icons.Outlined.Language),
+    Help("Bedienung", "How to use", Icons.Outlined.TouchApp),
     ;
+
+    val title: String get() = tr(de, en)
 
     companion object {
         fun fromSection(section: String?) = when (section) {
@@ -143,6 +155,7 @@ fun SettingsScreen(section: String?) {
 
 @Composable
 private fun Overview(onOpen: (SettingsPage) -> Unit) {
+    val context = LocalContext.current
     val apps by AppRepository.apps.collectAsState()
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     val hiddenCount = apps.count { it.key in Prefs.hiddenApps }
@@ -157,7 +170,7 @@ private fun Overview(onOpen: (SettingsPage) -> Unit) {
     ) {
         item {
             Column(Modifier.padding(horizontal = 8.dp)) {
-                Text("Einstellungen", fontSize = 34.sp, fontWeight = FontWeight.Light)
+                Text(tr("Einstellungen", "Settings"), fontSize = 34.sp, fontWeight = FontWeight.Light)
                 Text(
                     "LumiLauncher ${Updater.currentVersion}",
                     fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -167,15 +180,15 @@ private fun Overview(onOpen: (SettingsPage) -> Unit) {
         item { DefaultLauncherCard() }
         item { UpdateBanner { onOpen(SettingsPage.Updates) } }
 
-        item { GroupLabel("Aussehen") }
+        item { GroupLabel(tr("Aussehen", "Appearance")) }
         item {
             Group {
-                NavRow(SettingsPage.Home, "${Prefs.columns} × ${Prefs.rows} Raster · Dock ${dockText()}", onOpen)
+                NavRow(SettingsPage.Home, tr("${Prefs.columns} × ${Prefs.rows} Raster · Dock ${dockText()}", "${Prefs.columns} × ${Prefs.rows} grid · dock ${dockText()}"), onOpen)
                 NavRow(SettingsPage.Symbols, iconSummary(), onOpen)
             }
         }
 
-        item { GroupLabel("Inhalte") }
+        item { GroupLabel(tr("Inhalte", "Content")) }
         item {
             Group {
                 NavRow(SettingsPage.Weather, weatherSummary(), onOpen)
@@ -187,56 +200,83 @@ private fun Overview(onOpen: (SettingsPage) -> Unit) {
         item { GroupLabel("Apps") }
         item {
             Group {
-                NavRow(SettingsPage.Hidden, if (hiddenCount == 0) "Keine" else "$hiddenCount ${if (hiddenCount == 1) "App" else "Apps"}", onOpen)
-                NavRow(SettingsPage.Import, "Anordnung, Ordner und Namen übernehmen", onOpen)
+                NavRow(SettingsPage.Hidden, if (hiddenCount == 0) tr("Keine", "None") else tr("$hiddenCount ${if (hiddenCount == 1) "App" else "Apps"}", "$hiddenCount ${if (hiddenCount == 1) "app" else "apps"}"), onOpen)
+                NavRow(SettingsPage.Import, tr("Anordnung, Ordner und Namen übernehmen", "Import layout, folders and names"), onOpen)
             }
         }
 
         item { GroupLabel("System") }
         item {
             Group {
-                NavRow(SettingsPage.Updates, "Version ${Updater.currentVersion} · ${if (Prefs.autoUpdate) "automatisch" else "manuell"}", onOpen)
-                NavRow(SettingsPage.Backup, "Anordnung und Einstellungen sichern oder übernehmen", onOpen)
-                NavRow(SettingsPage.Crashes, "Fehlerberichte ansehen und teilen", onOpen)
-                NavRow(SettingsPage.Help, "Gesten und Tipps", onOpen)
+                NavRow(SettingsPage.Updates, tr("Version ${Updater.currentVersion} · ${if (Prefs.autoUpdate) "automatisch" else "manuell"}", "Version ${Updater.currentVersion} · ${if (Prefs.autoUpdate) "automatic" else "manual"}"), onOpen)
+                NavRow(SettingsPage.Backup, tr("Anordnung und Einstellungen sichern oder übernehmen", "Save or restore layout and settings"), onOpen)
+                NavRow(SettingsPage.Crashes, tr("Fehlerberichte ansehen und teilen", "View and share crash reports"), onOpen)
+                NavRow(SettingsPage.Language, languageName(Lang.selected(context)), onOpen)
+                NavRow(SettingsPage.Help, tr("Gesten und Tipps", "Gestures and tips"), onOpen)
             }
         }
     }
 }
 
-private fun dockText() = if (Prefs.dockSize == 0) "aus" else "${Prefs.dockSize} Plätze"
+private fun languageName(language: String) = when (language) {
+    Lang.GERMAN -> "Deutsch"
+    Lang.ENGLISH -> "English"
+    else -> tr("Wie das Handy", "Same as phone")
+}
+
+@Composable
+private fun LanguageSettings() {
+    val context = LocalContext.current
+    var selected by remember { mutableStateOf(Lang.selected(context)) }
+    // Auch in den Android-Einstellungen umstellbar
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { selected = Lang.selected(context) }
+    listOf(Lang.SYSTEM, Lang.GERMAN, Lang.ENGLISH).forEach { language ->
+        Row(
+            Modifier.fillMaxWidth()
+                .selectable(selected = selected == language, role = Role.RadioButton) { selected = language; Lang.select(context, language) }
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RadioButton(selected = selected == language, onClick = null)
+            Spacer(Modifier.width(14.dp))
+            Text(languageName(language))
+        }
+    }
+}
+
+private fun dockText() = if (Prefs.dockSize == 0) tr("aus", "off") else tr("${Prefs.dockSize} Plätze", "${Prefs.dockSize} ${if (Prefs.dockSize == 1) "slot" else "slots"}")
 
 private fun iconSummary(): String {
-    val badges = when (Prefs.badgeStyle) { BADGE_DOT -> "Punkt"; BADGE_COUNT -> "Zahl"; else -> "aus" }
-    return "${Prefs.iconSizeDp} dp · Namen ${if (Prefs.showLabels) "an" else "aus"} · Badges $badges"
+    val badges = when (Prefs.badgeStyle) { BADGE_DOT -> tr("Punkt", "dot"); BADGE_COUNT -> tr("Zahl", "number"); else -> tr("aus", "off") }
+    return tr("${Prefs.iconSizeDp} dp · Namen ${if (Prefs.showLabels) "an" else "aus"} · Badges $badges", "${Prefs.iconSizeDp} dp · names ${if (Prefs.showLabels) "on" else "off"} · badges $badges")
 }
 
 private fun weatherSummary(): String = when {
-    !Prefs.weatherEnabled -> "Aus"
-    Prefs.weatherUseLocation -> "Aktueller Standort"
+    !Prefs.weatherEnabled -> tr("Aus", "Off")
+    Prefs.weatherUseLocation -> tr("Aktueller Standort", "Current location")
     Prefs.weatherCity.isNotEmpty() -> Prefs.weatherCity
-    else -> "Kein Ort gewählt"
+    else -> tr("Kein Ort gewählt", "No place chosen")
 }
 
 private fun vpnSummary(context: android.content.Context): String = when {
-    !Prefs.vpnEnabled -> "Aus"
-    VpnStatus.wardenInstalled(context) && VpnStatus.hasPermission(context) -> "VPN Warden · ${if (Prefs.weatherLeft) "rechts" else "links"}"
-    VpnStatus.wardenInstalled(context) -> "Zugriff auf VPN Warden fehlt"
-    else -> "Nur Android-Status"
+    !Prefs.vpnEnabled -> tr("Aus", "Off")
+    VpnStatus.wardenInstalled(context) && VpnStatus.hasPermission(context) -> tr("VPN Warden · ${if (Prefs.weatherLeft) "rechts" else "links"}", "VPN Warden · ${if (Prefs.weatherLeft) "right" else "left"}")
+    VpnStatus.wardenInstalled(context) -> tr("Zugriff auf VPN Warden fehlt", "No access to VPN Warden")
+    else -> tr("Nur Android-Status", "Android status only")
 }
 
 private fun newsSummary(): String {
-    if (!Prefs.newsEnabled) return "Aus"
+    if (!Prefs.newsEnabled) return tr("Aus", "Off")
     val n = Prefs.feeds.count { it.enabled }
-    return if (n == 1) "1 Quelle" else "$n Quellen"
+    return if (n == 1) tr("1 Quelle", "1 source") else tr("$n Quellen", "$n sources")
 }
 
 @Composable
 private fun UpdateBanner(onClick: () -> Unit) {
     val text = when (val s = Updater.state) {
-        is UpdateState.Available -> "Version ${s.release.version} ist verfügbar"
-        is UpdateState.Ready -> if (s.newPackage != null) "LumiLauncher zieht um – tippen für Details" else "Version ${s.release.version} ist bereit zur Installation"
-        is UpdateState.NeedsConfirmation -> "Update auf ${s.release.version} wartet auf Bestätigung"
+        is UpdateState.Available -> tr("Version ${s.release.version} ist verfügbar", "Version ${s.release.version} is available")
+        is UpdateState.Ready -> if (s.newPackage != null) tr("LumiLauncher zieht um – tippen für Details", "LumiLauncher is moving – tap for details") else tr("Version ${s.release.version} ist bereit zur Installation", "Version ${s.release.version} is ready to install")
+        is UpdateState.NeedsConfirmation -> tr("Update auf ${s.release.version} wartet auf Bestätigung", "Update to ${s.release.version} is waiting for confirmation")
         else -> return
     }
     Row(
@@ -313,7 +353,7 @@ private fun SubPage(page: SettingsPage, onBack: () -> Unit) {
             Modifier.fillMaxWidth().padding(top = insets.calculateTopPadding() + 8.dp, start = 4.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück", "Back")) }
             Spacer(Modifier.width(4.dp))
             Text(page.title, fontSize = 24.sp, fontWeight = FontWeight.Normal)
         }
@@ -328,13 +368,14 @@ private fun SubPage(page: SettingsPage, onBack: () -> Unit) {
                 SettingsPage.News -> newsPage()
                 SettingsPage.Vpn -> vpnPage()
                 SettingsPage.Backup -> {
-                    item { Card("Sichern") { BackupExport() } }
-                    item { Card("Übernehmen") { BackupImport() } }
+                    item { Card(tr("Sichern", "Save")) { BackupExport() } }
+                    item { Card(tr("Übernehmen", "Apply")) { BackupImport() } }
                 }
                 SettingsPage.Hidden -> hiddenPage()
                 SettingsPage.Import -> importPage()
                 SettingsPage.Updates -> item { Card { UpdateSettings() } }
                 SettingsPage.Crashes -> item { Card { CrashSettings() } }
+                SettingsPage.Language -> item { Card { LanguageSettings() } }
                 SettingsPage.Help -> helpPage()
             }
         }
@@ -368,45 +409,45 @@ private fun Card(title: String? = null, content: @Composable ColumnScope.() -> U
 private fun LazyListScope.homePage() {
     item { GridPreview() }
     item {
-        Card("Raster") {
-            SliderRow("Spalten", Prefs.columns.toFloat(), 3f..7f, steps = 3, label = "${Prefs.columns}", onFinished = ::normalizeHome) {
+        Card(tr("Raster", "Grid")) {
+            SliderRow(tr("Spalten", "Columns"), Prefs.columns.toFloat(), 3f..7f, steps = 3, label = "${Prefs.columns}", onFinished = ::normalizeHome) {
                 Prefs.columns = it.roundToInt()
             }
-            SliderRow("Zeilen", Prefs.rows.toFloat(), 3f..9f, steps = 5, label = "${Prefs.rows}", onFinished = ::normalizeHome) {
+            SliderRow(tr("Zeilen", "Rows"), Prefs.rows.toFloat(), 3f..9f, steps = 5, label = "${Prefs.rows}", onFinished = ::normalizeHome) {
                 Prefs.rows = it.roundToInt()
             }
-            SliderRow("Plätze im Dock", Prefs.dockSize.toFloat(), 0f..6f, steps = 5, label = if (Prefs.dockSize == 0) "aus" else "${Prefs.dockSize}", onFinished = ::normalizeHome) {
+            SliderRow(tr("Plätze im Dock", "Dock slots"), Prefs.dockSize.toFloat(), 0f..6f, steps = 5, label = if (Prefs.dockSize == 0) tr("aus", "off") else "${Prefs.dockSize}", onFinished = ::normalizeHome) {
                 Prefs.dockSize = it.roundToInt()
             }
             if (Prefs.dockSize > 0) {
                 val d = Prefs.dockOffsetDp
-                SliderRow("Höhe des Docks", d.toFloat(), -25f..45f, steps = 13, label = if (d == 0) "Standard" else if (d > 0) "$d höher" else "${-d} tiefer") {
+                SliderRow(tr("Höhe des Docks", "Dock height"), d.toFloat(), -25f..45f, steps = 13, label = if (d == 0) tr("Standard", "Default") else if (d > 0) tr("$d höher", "$d higher") else tr("${-d} tiefer", "${-d} lower")) {
                     Prefs.dockOffsetDp = (it / 5).roundToInt() * 5
                 }
-                Hint("Links näher am unteren Rand, rechts höher. Die Apps darüber bleiben, wo sie sind.")
+                Hint(tr("Links näher am unteren Rand, rechts höher. Die Apps darüber bleiben, wo sie sind.", "Left is closer to the bottom edge, right is higher. The apps above stay where they are."))
             }
         }
     }
     item {
-        Card("Uhr & Wetter") {
-            SwitchRow("Uhr und Datum anzeigen", null, Prefs.showClock) { Prefs.showClock = it }
+        Card(tr("Uhr & Wetter", "Clock & weather")) {
+            SwitchRow(tr("Uhr und Datum anzeigen", "Show clock and date"), null, Prefs.showClock) { Prefs.showClock = it }
             val max = (Prefs.rows - 1).coerceAtLeast(0)
             SliderRow(
-                "Zeilen dafür auf Seite 1", Prefs.headerRows.coerceAtMost(max).toFloat(), 0f..max.toFloat(),
+                tr("Zeilen dafür auf Seite 1", "Rows for this on page 1"), Prefs.headerRows.coerceAtMost(max).toFloat(), 0f..max.toFloat(),
                 steps = (max - 1).coerceAtLeast(0), label = "${Prefs.headerRows.coerceAtMost(max)}", onFinished = ::normalizeHome,
             ) { Prefs.headerRows = it.roundToInt() }
         }
     }
     item {
-        Card("Glas-Effekt") {
-            BlurSlider("Unschärfe hinter Menüs und Ordnern", Prefs.glassBlur) { Prefs.glassBlur = it }
+        Card(tr("Glas-Effekt", "Glass effect")) {
+            BlurSlider(tr("Unschärfe hinter Menüs und Ordnern", "Blur behind menus and folders"), Prefs.glassBlur) { Prefs.glassBlur = it }
         }
     }
     item {
-        Card("Seiten") {
+        Card(tr("Seiten", "Pages")) {
             SwitchRow(
-                "Seitenpunkte ausblenden",
-                "Sie erscheinen beim Wischen und verschwinden nach einem Moment.",
+                tr("Seitenpunkte ausblenden", "Hide page dots"),
+                tr("Sie erscheinen beim Wischen und verschwinden nach einem Moment.", "They appear when you swipe and disappear after a moment."),
                 Prefs.hidePageDots,
             ) { Prefs.hidePageDots = it }
         }
@@ -414,8 +455,8 @@ private fun LazyListScope.homePage() {
     item {
         Card {
             Hint(
-                "Apps und Ordner verschiebst du direkt auf dem Homescreen: lange drücken und ziehen. " +
-                    "App auf App ergibt einen Ordner, an den Rand ziehen wechselt die Seite.",
+                tr("Apps und Ordner verschiebst du direkt auf dem Homescreen: lange drücken und ziehen. ", "Move apps and folders right on the home screen: long-press and drag. ") +
+                    tr("App auf App ergibt einen Ordner, an den Rand ziehen wechselt die Seite.", "An app on an app makes a folder, dragging to the edge changes the page."),
             )
             Spacer(Modifier.height(8.dp))
         }
@@ -446,7 +487,7 @@ private fun GridPreview() {
                         Modifier.weight(header.toFloat()).fillMaxWidth().padding(3.dp)
                             .clip(RoundedCornerShape(8.dp)).background(accent.copy(alpha = 0.25f)),
                         contentAlignment = Alignment.Center,
-                    ) { Text("Uhr & Wetter", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    ) { Text(tr("Uhr & Wetter", "Clock & weather"), fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 repeat(rows - header) {
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -467,40 +508,40 @@ private fun GridPreview() {
 
 private fun LazyListScope.iconsPage() {
     item {
-        Card("Darstellung") {
-            SliderRow("Icongröße", Prefs.iconSizeDp.toFloat(), 40f..72f, steps = 7, label = "${Prefs.iconSizeDp} dp") {
+        Card(tr("Darstellung", "Appearance")) {
+            SliderRow(tr("Icongröße", "Icon size"), Prefs.iconSizeDp.toFloat(), 40f..72f, steps = 7, label = "${Prefs.iconSizeDp} dp") {
                 Prefs.iconSizeDp = (it / 4).roundToInt() * 4
             }
-            SwitchRow("App-Namen anzeigen", null, Prefs.showLabels) { Prefs.showLabels = it }
-            SwitchRow("Einfarbige Icons", "Nutzt die monochromen Icons von Android", Prefs.monochromeIcons) {
+            SwitchRow(tr("App-Namen anzeigen", "Show app names"), null, Prefs.showLabels) { Prefs.showLabels = it }
+            SwitchRow(tr("Einfarbige Icons", "Single-colour icons"), tr("Nutzt die monochromen Icons von Android", "Uses Android's monochrome icons"), Prefs.monochromeIcons) {
                 Prefs.monochromeIcons = it
                 AppRepository.reload()
             }
         }
     }
-    item { Card("Benachrichtigungen") { BadgeSettings() } }
+    item { Card(tr("Benachrichtigungen", "Notifications")) { BadgeSettings() } }
 }
 
 private fun LazyListScope.weatherPage() {
     item {
         Card {
-            SwitchRow("Wetter anzeigen", "Daten von Open-Meteo, ohne Konto", Prefs.weatherEnabled) {
+            SwitchRow(tr("Wetter anzeigen", "Show weather"), tr("Daten von Open-Meteo, ohne Konto", "Data from Open-Meteo, no account needed"), Prefs.weatherEnabled) {
                 Prefs.weatherEnabled = it
                 if (it) WeatherRepository.refresh(force = true)
             }
         }
     }
-    item { Card("Ort") { WeatherLocationSettings(); Spacer(Modifier.height(8.dp)) } }
-    item { Card("Darstellung") { WeatherAppearanceSettings() } }
-    item { Card("Aktualisierung") { WeatherIntervalSettings() } }
+    item { Card(tr("Ort", "Place")) { WeatherLocationSettings(); Spacer(Modifier.height(8.dp)) } }
+    item { Card(tr("Darstellung", "Appearance")) { WeatherAppearanceSettings() } }
+    item { Card(tr("Aktualisierung", "Refresh")) { WeatherIntervalSettings() } }
     item {
-        Card("Anzeige") {
+        Card(tr("Anzeige", "Display")) {
             SwitchRow(
-                "Vorhersage direkt auf dem Homescreen",
-                "Braucht Platz: meist 3 Zeilen unter „Homescreen → Uhr & Wetter“. Sonst einfach auf das Wetter tippen.",
+                tr("Vorhersage direkt auf dem Homescreen", "Forecast right on the home screen"),
+                tr("Braucht Platz: meist 3 Zeilen unter „Homescreen → Uhr & Wetter“. Sonst einfach auf das Wetter tippen.", "Needs space: usually 3 rows under “Home screen → Clock & weather”. Otherwise just tap the weather."),
                 Prefs.showForecast,
             ) { Prefs.showForecast = it }
-            SwitchRow("Fahrenheit statt Celsius", null, Prefs.fahrenheit) {
+            SwitchRow(tr("Fahrenheit statt Celsius", "Fahrenheit instead of Celsius"), null, Prefs.fahrenheit) {
                 Prefs.fahrenheit = it
                 WeatherRepository.refresh(force = true)
             }
@@ -511,51 +552,51 @@ private fun LazyListScope.weatherPage() {
 private fun LazyListScope.vpnPage() {
     item {
         Card {
-            SwitchRow("VPN-Anzeige auf dem Homescreen", "Gegenüber vom Wetter, die Uhr steht in der Mitte", Prefs.vpnEnabled) { Prefs.vpnEnabled = it }
+            SwitchRow(tr("VPN-Anzeige auf dem Homescreen", "VPN status on the home screen"), tr("Gegenüber vom Wetter, die Uhr steht in der Mitte", "Opposite the weather, with the clock in the middle"), Prefs.vpnEnabled) { Prefs.vpnEnabled = it }
         }
     }
-    item { Card("Datenquelle") { VpnSourceSettings() } }
-    if (Prefs.vpnEnabled) item { Card("Darstellung") { VpnAppearanceSettings() } }
-    if (Prefs.vpnEnabled) item { Card("Datenrate") { VpnIntervalSettings() } }
+    item { Card(tr("Datenquelle", "Data source")) { VpnSourceSettings() } }
+    if (Prefs.vpnEnabled) item { Card(tr("Darstellung", "Appearance")) { VpnAppearanceSettings() } }
+    if (Prefs.vpnEnabled) item { Card(tr("Datenrate", "Data rate")) { VpnIntervalSettings() } }
 }
 
 private fun LazyListScope.newsPage() {
     item {
         Card {
-            SwitchRow("News-Seite anzeigen", "Ganz links vom Homescreen", Prefs.newsEnabled) { Prefs.newsEnabled = it }
+            SwitchRow(tr("News-Seite anzeigen", "Show news page"), tr("Ganz links vom Homescreen", "To the far left of the home screen"), Prefs.newsEnabled) { Prefs.newsEnabled = it }
         }
     }
     item {
-        Card("Anzeige") {
+        Card(tr("Anzeige", "Display")) {
             SwitchRow(
-                "Nur neue Beiträge zeigen",
-                "Beiträge, die du schon gesehen hast, sind unter „Alle“ zu finden",
+                tr("Nur neue Beiträge zeigen", "Only show new articles"),
+                tr("Beiträge, die du schon gesehen hast, sind unter „Alle“ zu finden", "Articles you have already seen are under “All”"),
                 Prefs.newsOnlyUnseen,
             ) { Prefs.newsOnlyUnseen = it }
             SliderRow(
-                "Als gelesen zählen nach", Prefs.newsSeenAfterSec.toFloat(), 0f..30f, steps = 5,
-                label = if (Prefs.newsSeenAfterSec == 0) "sofort" else "${Prefs.newsSeenAfterSec} s",
+                tr("Als gelesen zählen nach", "Count as read after"), Prefs.newsSeenAfterSec.toFloat(), 0f..30f, steps = 5,
+                label = if (Prefs.newsSeenAfterSec == 0) tr("sofort", "at once") else "${Prefs.newsSeenAfterSec} s",
             ) { Prefs.newsSeenAfterSec = (it / 5).roundToInt() * 5 }
-            Hint("So lange muss die News-Seite offen sein. Bist du kürzer dort, bleiben die Beiträge neu. Geöffnete Beiträge zählen sofort.")
-            SwitchRow("Titelbilder anzeigen", "Werden aus den Feeds geladen", Prefs.newsImages) { Prefs.newsImages = it }
-            SwitchRow("Kurzbeschreibung anzeigen", null, Prefs.newsSummaries) { Prefs.newsSummaries = it }
+            Hint(tr("So lange muss die News-Seite offen sein. Bist du kürzer dort, bleiben die Beiträge neu. Geöffnete Beiträge zählen sofort.", "How long the news page has to be open. If you leave earlier, the articles stay new. Opened articles count at once."))
+            SwitchRow(tr("Titelbilder anzeigen", "Show pictures"), tr("Werden aus den Feeds geladen", "Loaded from the feeds"), Prefs.newsImages) { Prefs.newsImages = it }
+            SwitchRow(tr("Kurzbeschreibung anzeigen", "Show summaries"), null, Prefs.newsSummaries) { Prefs.newsSummaries = it }
         }
     }
     item {
-        Card("Beiträge öffnen") {
+        Card(tr("Beiträge öffnen", "Open articles")) {
             SwitchRow(
-                "Direkt im Launcher öffnen",
-                "Im Vollbild, mit Zurück oder ✕ wieder zu den News. Aus: in der Browser-App.",
+                tr("Direkt im Launcher öffnen", "Open right in the launcher"),
+                tr("Im Vollbild, mit Zurück oder ✕ wieder zu den News. Aus: in der Browser-App.", "Full screen, Back or ✕ returns to the news. Off: in the browser app."),
                 Prefs.newsInSheet,
             ) { Prefs.newsInSheet = it }
         }
     }
     item {
-        Card("Hintergrund") {
-            BlurSlider("Unschärfe des Hintergrundbilds", Prefs.newsBlur) { Prefs.newsBlur = it }
+        Card(tr("Hintergrund", "Background")) {
+            BlurSlider(tr("Unschärfe des Hintergrundbilds", "Wallpaper blur"), Prefs.newsBlur) { Prefs.newsBlur = it }
         }
     }
-    item { Sub("Quellen") }
+    item { Sub(tr("Quellen", "Sources")) }
     feedsEditor()
 }
 
@@ -563,11 +604,11 @@ private fun LazyListScope.newsPage() {
 @Composable
 private fun BlurSlider(title: String, value: Int, onChange: (Int) -> Unit) {
     val context = LocalContext.current
-    SliderRow(title, value.toFloat(), 0f..100f, steps = 9, label = if (value == 0) "aus" else "$value %") {
+    SliderRow(title, value.toFloat(), 0f..100f, steps = 9, label = if (value == 0) tr("aus", "off") else "$value %") {
         onChange((it / 10).roundToInt() * 10)
     }
     if (!isBlurSupported(context)) {
-        Hint("Android hat Unschärfe gerade ausgeschaltet, z. B. im Energiesparmodus. Dann wird nur abgedunkelt.")
+        Hint(tr("Android hat Unschärfe gerade ausgeschaltet, z. B. im Energiesparmodus. Dann wird nur abgedunkelt.", "Android has turned blur off at the moment, for example in battery saver mode. The background is only dimmed then."))
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -579,7 +620,7 @@ private fun LazyListScope.hiddenPage() {
         Card {
             if (hidden.isEmpty()) {
                 Text(
-                    "Keine Apps ausgeblendet. Im App-Drawer lange auf eine App drücken und „Ausblenden“ wählen.",
+                    tr("Keine Apps ausgeblendet. Im App-Drawer lange auf eine App drücken und „Ausblenden“ wählen.", "No hidden apps. Long-press an app in the app drawer and choose “Hide”."),
                     fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 12.dp),
                 )
@@ -589,7 +630,7 @@ private fun LazyListScope.hiddenPage() {
                     Image(app.icon, null, Modifier.size(36.dp))
                     Spacer(Modifier.width(14.dp))
                     Text(app.label, Modifier.weight(1f))
-                    TextButton(onClick = { Prefs.unhide(app.key) }) { Text("Einblenden") }
+                    TextButton(onClick = { Prefs.unhide(app.key) }) { Text(tr("Einblenden", "Show")) }
                 }
             }
         }
@@ -601,8 +642,8 @@ private fun LazyListScope.importPage() {
         val apps by AppRepository.apps.collectAsState()
         Card {
             Hint(
-                "Übernimmt Seiten, Ordner, Dock, Lücken und eigene App-Namen aus einer Lawnchair-Sicherung " +
-                    "(Lawnchair → Einstellungen → Sicherung erstellen). Deine aktuelle Anordnung wird dabei ersetzt.",
+                tr("Übernimmt Seiten, Ordner, Dock, Lücken und eigene App-Namen aus einer Lawnchair-Sicherung ", "Imports pages, folders, dock, gaps and custom app names from a Lawnchair backup ") +
+                    tr("(Lawnchair → Einstellungen → Sicherung erstellen). Deine aktuelle Anordnung wird dabei ersetzt.", "(Lawnchair → Settings → Create backup). Your current layout will be replaced."),
             )
             Spacer(Modifier.height(8.dp))
             LawnchairImportRow(apps)
@@ -611,22 +652,22 @@ private fun LazyListScope.importPage() {
     }
 }
 
-private val Gestures = listOf(
-    "Nach oben wischen" to "Alle Apps",
-    "Nach unten wischen" to "Benachrichtigungen",
-    "Nach rechts wischen" to "News-Seite",
-    "Lange auf freie Fläche" to "Widgets, Hintergrund, Einstellungen",
-    "Lange auf App oder Ordner" to "Menü mit Shortcuts und Optionen",
-    "Lange drücken und ziehen" to "Verschieben, auf App = Ordner, an den Rand = Seite wechseln",
-    "Im Drawer lange drücken und ziehen" to "App auf den Homescreen legen",
-    "Auf die Uhr tippen" to "Wecker",
-    "Auf das Datum tippen" to "Kalender",
-    "Auf das Wetter tippen" to "Wetter aktualisieren",
+private val Gestures get() = listOf(
+    tr("Nach oben wischen", "Swipe up") to tr("Alle Apps", "All apps"),
+    tr("Nach unten wischen", "Swipe down") to tr("Benachrichtigungen", "Notifications"),
+    tr("Nach rechts wischen", "Swipe right") to tr("News-Seite", "News page"),
+    tr("Lange auf freie Fläche", "Long-press an empty spot") to tr("Widgets, Hintergrund, Einstellungen", "Widgets, wallpaper, settings"),
+    tr("Lange auf App oder Ordner", "Long-press an app or folder") to tr("Menü mit Shortcuts und Optionen", "Menu with shortcuts and options"),
+    tr("Lange drücken und ziehen", "Long-press and drag") to tr("Verschieben, auf App = Ordner, an den Rand = Seite wechseln", "Move, onto an app = folder, to the edge = change page"),
+    tr("Im Drawer lange drücken und ziehen", "Long-press and drag in the drawer") to tr("App auf den Homescreen legen", "Put the app on the home screen"),
+    tr("Auf die Uhr tippen", "Tap the clock") to tr("Wecker", "Alarms"),
+    tr("Auf das Datum tippen", "Tap the date") to tr("Kalender", "Calendar"),
+    tr("Auf das Wetter tippen", "Tap the weather") to tr("5-Tage-Vorhersage", "5-day forecast"),
 )
 
 private fun LazyListScope.helpPage() {
     item {
-        Card("Gesten") {
+        Card(tr("Gesten", "Gestures")) {
             Gestures.forEachIndexed { i, (gesture, action) ->
                 Column(Modifier.padding(vertical = 10.dp)) {
                     Text(gesture)

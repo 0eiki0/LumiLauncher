@@ -56,7 +56,7 @@ import kotlin.math.abs
 /** Rendert den Homescreen mit einer echten Lawnchair-Sicherung (nur lokal, Datei wird nicht mitgeliefert). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "w411dp-h923dp-420dpi")
+@Config(sdk = [36], qualifiers = "de-w411dp-h923dp-420dpi")
 class HomeScreenshotTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 

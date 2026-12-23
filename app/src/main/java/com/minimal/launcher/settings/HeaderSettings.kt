@@ -1,5 +1,6 @@
 package com.minimal.launcher.settings
 
+import com.minimal.launcher.tr
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -45,9 +46,9 @@ import kotlin.math.roundToInt
 @Composable
 internal fun WeatherSideChooser() {
     Column(Modifier.padding(vertical = 10.dp)) {
-        Text("Position auf dem Homescreen")
+        Text(tr("Position auf dem Homescreen", "Position on the home screen"))
         Spacer(Modifier.height(8.dp))
-        val options = listOf("Links", "Rechts")
+        val options = listOf(tr("Links", "Left"), tr("Rechts", "Right"))
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             options.forEachIndexed { i, label ->
                 SegmentedButton(
@@ -58,14 +59,14 @@ internal fun WeatherSideChooser() {
             }
         }
         Spacer(Modifier.height(4.dp))
-        Hint(if (Prefs.vpnEnabled) "Die VPN-Anzeige steht auf der anderen Seite, die Uhr in der Mitte." else "Die Uhr steht auf der anderen Seite.")
+        Hint(if (Prefs.vpnEnabled) tr("Die VPN-Anzeige steht auf der anderen Seite, die Uhr in der Mitte.", "The VPN status is on the other side, the clock in the middle.") else tr("Die Uhr steht auf der anderen Seite.", "The clock is on the other side."))
     }
 }
 
 /** Regler für die Schriftgröße in Prozent (80–160 %). */
 @Composable
 internal fun FontScaleSlider(value: Int, onChange: (Int) -> Unit) {
-    SliderRow("Schriftgröße", value.toFloat(), 80f..160f, steps = 7, label = "$value %") {
+    SliderRow(tr("Schriftgröße", "Font size"), value.toFloat(), 80f..160f, steps = 7, label = "$value %") {
         onChange((it / 10).roundToInt() * 10)
     }
 }
@@ -112,16 +113,16 @@ internal fun VpnSourceSettings() {
     Column(Modifier.padding(vertical = 10.dp)) {
         when {
             installed && granted -> {
-                Text("✓ Verbunden mit VPN Warden")
+                Text(tr("✓ Verbunden mit VPN Warden", "✓ Connected to VPN Warden"))
                 Spacer(Modifier.height(4.dp))
-                Hint("Status, Verbindung, Netz, Datenrate und Datenmenge kommen direkt aus VPN Warden. Tippen auf die Anzeige öffnet VPN Warden.")
+                Hint(tr("Status, Verbindung, Netz, Datenrate und Datenmenge kommen direkt aus VPN Warden. Tippen auf die Anzeige öffnet VPN Warden.", "Status, connection, network, data rate and data volume come directly from VPN Warden. Tapping the display opens VPN Warden."))
             }
             installed -> {
-                Text("VPN Warden gefunden")
+                Text(tr("VPN Warden gefunden", "VPN Warden found"))
                 Spacer(Modifier.height(4.dp))
                 Hint(
-                    "Erlaube LumiLauncher, den Status von VPN Warden zu lesen: ob du geschützt bist, die Verbindung, " +
-                        "das Netz und die Datenrate. Schlüssel und Server-Adressen bekommt LumiLauncher nicht.",
+                    tr("Erlaube LumiLauncher, den Status von VPN Warden zu lesen: ob du geschützt bist, die Verbindung, ", "Allow LumiLauncher to read the status of VPN Warden: whether you are protected, the connection, ") +
+                        tr("das Netz und die Datenrate. Schlüssel und Server-Adressen bekommt LumiLauncher nicht.", "the network and the data rate. LumiLauncher does not get any keys or server addresses."),
                 )
                 Spacer(Modifier.height(10.dp))
                 Button(onClick = {
@@ -130,18 +131,18 @@ internal fun VpnSourceSettings() {
                         // Android fragt nicht mehr: in den App-Infos freigeben
                         context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
                     } else request.launch(VpnStatus.PERMISSION)
-                }) { Text(if (denied) "Erneut erlauben" else "Zugriff erlauben") }
+                }) { Text(if (denied) tr("Erneut erlauben", "Allow again") else tr("Zugriff erlauben", "Allow access")) }
                 if (denied) {
                     Spacer(Modifier.height(6.dp))
-                    Hint("Falls Android nicht mehr nachfragt: App-Info → Berechtigungen → „VPN-Warden-Status lesen“ erlauben.")
+                    Hint(tr("Falls Android nicht mehr nachfragt: App-Info → Berechtigungen → „VPN-Warden-Status lesen“ erlauben.", "If Android no longer asks: App info → Permissions → allow reading the VPN Warden status."))
                 }
             }
             else -> {
-                Text("VPN Warden ist nicht installiert")
+                Text(tr("VPN Warden ist nicht installiert", "VPN Warden is not installed"))
                 Spacer(Modifier.height(4.dp))
                 Hint(
-                    "Ohne VPN Warden zeigt LumiLauncher nur, ob irgendein VPN aktiv ist, und die Datenrate des ganzen Geräts. " +
-                        "Mit VPN Warden (Version mit Launcher-Schnittstelle) gibt es Status, Verbindung, Netz und Datenrate des Tunnels.",
+                    tr("Ohne VPN Warden zeigt LumiLauncher nur, ob irgendein VPN aktiv ist, und die Datenrate des ganzen Geräts. ", "Without VPN Warden, LumiLauncher only shows whether any VPN is active and the data rate of the whole device. ") +
+                        tr("Mit VPN Warden (Version mit Launcher-Schnittstelle) gibt es Status, Verbindung, Netz und Datenrate des Tunnels.", "With VPN Warden (a version with launcher support) you get the status, connection, network and data rate of the tunnel."),
                 )
             }
         }
@@ -156,7 +157,7 @@ internal fun VpnAppearanceSettings() {
         VpnWidget(info, compact = true, alignEnd = Prefs.weatherLeft, scale = Prefs.vpnScale / 100f)
     }
     Text(
-        "Seite: ${if (Prefs.weatherLeft) "rechts" else "links"} (gegenüber vom Wetter, umstellbar unter Wetter)",
+        tr("Seite: ${if (Prefs.weatherLeft) "rechts" else "links"} (gegenüber vom Wetter, umstellbar unter Wetter)", "Side: ${if (Prefs.weatherLeft) "right" else "left"} (opposite the weather, can be changed under Weather)"),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(bottom = 8.dp),
@@ -188,16 +189,16 @@ internal fun IntervalChoice(title: String, hint: String?, options: List<Pair<Int
 @Composable
 internal fun WeatherIntervalSettings() {
     IntervalChoice(
-        "Wetter aktualisieren alle",
-        "Seltener spart Akku und Daten. Geladen wird nur, solange der Homescreen zu sehen ist.",
+        tr("Wetter aktualisieren alle", "Refresh weather every"),
+        tr("Seltener spart Akku und Daten. Geladen wird nur, solange der Homescreen zu sehen ist.", "Less often saves battery and data. It only loads while the home screen is visible."),
         listOf(15 to "15 min", 30 to "30 min", 60 to "1 h", 180 to "3 h"),
         Prefs.weatherIntervalMin,
     ) { Prefs.weatherIntervalMin = it }
     if (Prefs.weatherUseLocation) {
         IntervalChoice(
-            "Standort neu bestimmen",
-            "Ist der letzte bekannte Standort jünger, wird er verwendet, ohne neu zu orten. Geortet wird stromsparend über Netz und WLAN.",
-            listOf(0 to "Immer", 30 to "30 min", 120 to "2 h", 360 to "6 h"),
+            tr("Standort neu bestimmen", "Update location"),
+            tr("Ist der letzte bekannte Standort jünger, wird er verwendet, ohne neu zu orten. Geortet wird stromsparend über Netz und WLAN.", "If the last known location is more recent, it is used without locating again. Locating uses the network and Wi-Fi to save power."),
+            listOf(0 to tr("Immer", "Always"), 30 to "30 min", 120 to "2 h", 360 to "6 h"),
             Prefs.locationIntervalMin,
         ) { Prefs.locationIntervalMin = it }
     }
@@ -206,14 +207,14 @@ internal fun WeatherIntervalSettings() {
 @Composable
 internal fun VpnIntervalSettings() {
     SwitchRow(
-        "Datenrate anzeigen",
-        "Aus: nur Status, Verbindung und Netz. Die Datenrate wird dann auch nicht gemessen, das spart Akku.",
+        tr("Datenrate anzeigen", "Show data rate"),
+        tr("Aus: nur Status, Verbindung und Netz. Die Datenrate wird dann auch nicht gemessen, das spart Akku.", "Off: only status, connection and network. The data rate is then not measured either, which saves battery."),
         Prefs.vpnShowRate,
     ) { Prefs.vpnShowRate = it }
     if (!Prefs.vpnShowRate) return // ohne Datenrate gibt es keinen Takt
     IntervalChoice(
-        "Aktualisieren alle",
-        "Gilt bei verbundenem VPN in den ersten 15 Sekunden auf dem Homescreen, danach höchstens alle 15 Sekunden. Im Energiesparmodus wird keine Datenrate gemessen.",
+        tr("Aktualisieren alle", "Refresh every"),
+        tr("Gilt bei verbundenem VPN in den ersten 15 Sekunden auf dem Homescreen, danach höchstens alle 15 Sekunden. Im Energiesparmodus wird keine Datenrate gemessen.", "Applies while the VPN is connected during the first 15 seconds on the home screen, then at most every 15 seconds. In battery saver mode the data rate is not measured."),
         listOf(1 to "1 s", 2 to "2 s", 5 to "5 s", 10 to "10 s"),
         Prefs.vpnIntervalSec,
     ) { Prefs.vpnIntervalSec = it }

@@ -1,5 +1,6 @@
 package com.minimal.launcher.settings
 
+import com.minimal.launcher.tr
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -38,15 +39,15 @@ internal fun BackupExport() {
         if (uri != null) {
             // Nicht auf dem Hauptthread: der Speicherort kann auch in der Cloud liegen
             scope.launch {
-                message = runCatching { withContext(Dispatchers.IO) { Backup.write(context, uri) }; "✓ Sicherung gespeichert" }
-                    .getOrElse { "Speichern fehlgeschlagen: ${it.message}" }
+                message = runCatching { withContext(Dispatchers.IO) { Backup.write(context, uri) }; tr("✓ Sicherung gespeichert", "✓ Backup saved") }
+                    .getOrElse { tr("Speichern fehlgeschlagen: ${it.message}", "Saving failed: ${it.message}") }
             }
         }
     }
     Column(Modifier.padding(vertical = 10.dp)) {
-        Hint("Speichert Homescreen-Anordnung, Ordner, eigene App-Namen, ausgeblendete Apps, News-Quellen und alle Einstellungen in eine Datei.")
+        Hint(tr("Speichert Homescreen-Anordnung, Ordner, eigene App-Namen, ausgeblendete Apps, News-Quellen und alle Einstellungen in eine Datei.", "Saves the home screen layout, folders, custom app names, hidden apps, news sources and all settings to a file."))
         Spacer(Modifier.height(10.dp))
-        Button(onClick = { create.launch(Backup.fileName()) }) { Text("Sicherung speichern …") }
+        Button(onClick = { create.launch(Backup.fileName()) }) { Text(tr("Sicherung speichern …", "Save backup …")) }
         message?.let { Spacer(Modifier.height(6.dp)); Text(it) }
     }
 }
@@ -62,18 +63,18 @@ internal fun BackupImport() {
             scope.launch {
                 runCatching { withContext(Dispatchers.IO) { Backup.read(context, uri) } }
                     .onSuccess { pending = it; message = null }
-                    .onFailure { message = it.message ?: "Datei lässt sich nicht lesen" }
+                    .onFailure { message = it.message ?: tr("Datei lässt sich nicht lesen", "The file cannot be read") }
             }
         }
     }
     Column(Modifier.padding(vertical = 10.dp)) {
         Hint(
-            "Ersetzt Anordnung und Einstellungen durch die aus der Datei. Widgets und Berechtigungen " +
-                "(Benachrichtigungen, Standort, VPN Warden) musst du danach neu einrichten.",
+            tr("Ersetzt Anordnung und Einstellungen durch die aus der Datei. Widgets und Berechtigungen ", "Replaces the layout and settings with those from the file. Afterwards you have to set up widgets and permissions ") +
+                tr("(Benachrichtigungen, Standort, VPN Warden) musst du danach neu einrichten.", "(notifications, location, VPN Warden) again."),
         )
         Spacer(Modifier.height(10.dp))
         OutlinedButton(onClick = { open.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) }) {
-            Text("Sicherung laden …")
+            Text(tr("Sicherung laden …", "Load backup …"))
         }
         message?.let { Spacer(Modifier.height(6.dp)); Text(it, color = if (it.startsWith("✓")) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error) }
     }
@@ -82,15 +83,15 @@ internal fun BackupImport() {
         val s = remember(json) { Backup.summary(json) }
         AlertDialog(
             onDismissRequest = { pending = null },
-            title = { Text("Sicherung übernehmen?") },
+            title = { Text(tr("Sicherung übernehmen?", "Restore backup?")) },
             text = {
                 Text(
                     buildString {
-                        append("Vom ${s.created}")
-                        if (s.fromVersion.isNotEmpty()) append(" (Version ${s.fromVersion})")
-                        append("\n\n${s.apps} Apps, ${s.folders} Ordner auf ${s.pages} ${if (s.pages == 1) "Seite" else "Seiten"}")
-                        append("\n${s.settings} gespeicherte Einstellungen")
-                        append("\n\nDie aktuelle Anordnung wird ersetzt.")
+                        append(tr("Vom ${s.created}", "From ${s.created}"))
+                        if (s.fromVersion.isNotEmpty()) append(tr(" (Version ${s.fromVersion})", " (version ${s.fromVersion})"))
+                        append(tr("\n\n${s.apps} Apps, ${s.folders} Ordner auf ${s.pages} ${if (s.pages == 1) "Seite" else "Seiten"}", "\n\n${s.apps} ${if (s.apps == 1) "app" else "apps"}, ${s.folders} ${if (s.folders == 1) "folder" else "folders"} on ${s.pages} ${if (s.pages == 1) "page" else "pages"}"))
+                        append(tr("\n${s.settings} gespeicherte Einstellungen", "\n${s.settings} saved settings"))
+                        append(tr("\n\nDie aktuelle Anordnung wird ersetzt.", "\n\nThe current layout will be replaced."))
                     },
                 )
             },
@@ -101,12 +102,12 @@ internal fun BackupImport() {
                         Backup.apply(json)
                         Prefs.migrationDone = true
                         Badges.onStyleChanged(context, Prefs.badgeStyle) // Badges können jetzt an oder aus sein
-                        "✓ Übernommen"
+                        tr("✓ Übernommen", "✓ Restored")
                     }
-                        .getOrElse { "Übernehmen fehlgeschlagen: ${it.message}" }
-                }) { Text("Übernehmen") }
+                        .getOrElse { tr("Übernehmen fehlgeschlagen: ${it.message}", "Restoring failed: ${it.message}") }
+                }) { Text(tr("Übernehmen", "Apply")) }
             },
-            dismissButton = { TextButton(onClick = { pending = null }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text(tr("Abbrechen", "Cancel")) } },
         )
     }
 }

@@ -1,5 +1,7 @@
 package com.minimal.launcher.ui
 
+import com.minimal.launcher.Lang
+import com.minimal.launcher.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
@@ -93,7 +95,6 @@ import com.minimal.launcher.widgets.WidgetController
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** Abstand unter der Statusleiste (wie bei Lawnchair bzw. dem Pixel Launcher). */
 val PageTopGap = 12.dp
@@ -183,8 +184,8 @@ private fun HeaderArea(height: Dp, widgets: WidgetController, editMode: Boolean,
     ) {
         if (editMode) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Widgets bearbeiten", style = OnWallpaper.copy(fontSize = 16.sp), modifier = Modifier.weight(1f))
-                TextButton(onClick = onEditDone) { Text("Fertig") }
+                Text(tr("Widgets bearbeiten", "Edit widgets"), style = OnWallpaper.copy(fontSize = 16.sp), modifier = Modifier.weight(1f))
+                TextButton(onClick = onEditDone) { Text(tr("Fertig", "Done")) }
             }
         }
         HeaderInfo(compact = compact, tall = height > 250.dp, active = active)
@@ -411,19 +412,19 @@ private fun HomeItemView(
                         }
                         GlassDivider()
                     }
-                    MenuItem("Umbenennen") { dismiss(); Dialogs.rename = app }
-                    MenuItem("Vom Homescreen entfernen") { dismiss(); HomeStore.update { it.removeAt(placed.loc) } }
-                    MenuItem("App-Info") { dismiss(); AppRepository.openAppInfo(app!!) }
-                    if (app!!.shortcutId == null) MenuItem("Deinstallieren") { dismiss(); AppRepository.uninstall(app) }
+                    MenuItem(tr("Umbenennen", "Rename")) { dismiss(); Dialogs.rename = app }
+                    MenuItem(tr("Vom Homescreen entfernen", "Remove from home screen")) { dismiss(); HomeStore.update { it.removeAt(placed.loc) } }
+                    MenuItem(tr("App-Info", "App info")) { dismiss(); AppRepository.openAppInfo(app!!) }
+                    if (app!!.shortcutId == null) MenuItem(tr("Deinstallieren", "Uninstall")) { dismiss(); AppRepository.uninstall(app) }
                 }
                 is FolderItem -> {
-                    MenuItem("Öffnen") { dismiss(); onOpenFolder(item.id) }
-                    MenuItem("Ordner auflösen") { dismiss(); HomeStore.update { it.dissolveFolder(item.id, HomeStore.grid) } }
-                    MenuItem("Ordner entfernen") { dismiss(); HomeStore.update { it.removeAt(placed.loc) } }
+                    MenuItem(tr("Öffnen", "Open")) { dismiss(); onOpenFolder(item.id) }
+                    MenuItem(tr("Ordner auflösen", "Dissolve folder")) { dismiss(); HomeStore.update { it.dissolveFolder(item.id, HomeStore.grid) } }
+                    MenuItem(tr("Ordner entfernen", "Remove folder")) { dismiss(); HomeStore.update { it.removeAt(placed.loc) } }
                 }
             }
             GlassDivider()
-            GlassHint("Zum Verschieben lange drücken und ziehen")
+            GlassHint(tr("Zum Verschieben lange drücken und ziehen", "Long-press and drag to move"))
         }
     }
 }
@@ -534,7 +535,7 @@ private fun ClockHeader(compact: Boolean, align: Alignment.Horizontal = Alignmen
         }
     }
     val timeFmt = remember { DateTimeFormatter.ofPattern("HH:mm") }
-    val dateFmt = remember(small) { DateTimeFormatter.ofPattern(if (small) "EE, d. MMM" else "EEEE, d. MMMM", Locale.getDefault()) }
+    val dateFmt = remember(small) { DateTimeFormatter.ofPattern(if (small) tr("EE, d. MMM", "EE, d MMM") else tr("EEEE, d. MMMM", "EEEE, d MMMM"), Lang.locale) }
 
     Column(horizontalAlignment = align) {
         Text(

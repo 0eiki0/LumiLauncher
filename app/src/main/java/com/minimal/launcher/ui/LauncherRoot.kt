@@ -1,5 +1,6 @@
 package com.minimal.launcher.ui
 
+import com.minimal.launcher.tr
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.asPaddingValues
@@ -298,7 +299,7 @@ fun LauncherRoot(widgets: WidgetController, homePressed: SharedFlow<Unit>) {
             onWallpaper = {
                 homeMenu = false
                 runCatching {
-                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Hintergrundbild"))
+                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), tr("Hintergrundbild", "Wallpaper")))
                 }
             },
             onSettings = {
@@ -360,7 +361,7 @@ private fun RemoveZone(state: DragState, geometry: HomeGeometry) {
             .padding(top = 2.dp, bottom = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(if (state.external) "✕  Abbrechen" else "✕  Entfernen", style = OnWallpaper.copy(fontSize = 15.sp))
+        Text(if (state.external) tr("✕  Abbrechen", "✕  Cancel") else tr("✕  Entfernen", "✕  Remove"), style = OnWallpaper.copy(fontSize = 15.sp))
     }
 }
 

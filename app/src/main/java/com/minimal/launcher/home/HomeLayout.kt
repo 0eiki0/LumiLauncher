@@ -1,5 +1,7 @@
 package com.minimal.launcher.home
 
+import com.minimal.launcher.tr
+
 /*
  * Datenmodell des Homescreens: mehrere Seiten mit festem Raster (Zellen dürfen leer bleiben),
  * ein Dock und Ordner. Reine Kotlin-Logik ohne Android-Abhängigkeiten, damit sie testbar ist.
@@ -149,7 +151,7 @@ data class HomeLayout(val items: List<Placed> = emptyList(), val pageCount: Int 
             // Dieselbe App liegt doppelt auf dem Homescreen: kein Ordner mit zwei gleichen Apps, nur eine bleibt
             srcItem is AppItem && (srcItem == dstItem || srcItem.key in (dstItem as? FolderItem)?.apps.orEmpty()) -> rest + dst
             srcItem is AppItem && dstItem is AppItem ->
-                rest + Placed(FolderItem(newFolderId(), "Ordner", listOf(dstItem.key, srcItem.key)), to)
+                rest + Placed(FolderItem(newFolderId(), tr("Ordner", "Folder"), listOf(dstItem.key, srcItem.key)), to)
             srcItem is AppItem && dstItem is FolderItem ->
                 rest + Placed(dstItem.copy(apps = dstItem.apps + srcItem.key), to)
             else -> rest + src.copy(loc = to) + dst.copy(loc = from)
@@ -165,7 +167,7 @@ data class HomeLayout(val items: List<Placed> = emptyList(), val pageCount: Int 
         if (item !is AppItem) return this
         val replaced = when (dstItem) {
             is AppItem -> if (dstItem.key == item.key) return this
-                else FolderItem(newFolderId(), "Ordner", listOf(dstItem.key, item.key))
+                else FolderItem(newFolderId(), tr("Ordner", "Folder"), listOf(dstItem.key, item.key))
             is FolderItem -> if (item.key in dstItem.apps) return this
                 else dstItem.copy(apps = dstItem.apps + item.key)
         }

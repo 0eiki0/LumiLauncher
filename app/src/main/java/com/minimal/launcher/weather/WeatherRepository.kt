@@ -1,5 +1,6 @@
 package com.minimal.launcher.weather
 
+import com.minimal.launcher.tr
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -122,7 +123,7 @@ object WeatherRepository {
             Prefs.weatherCache = JSONObject().put("data", json).put("place", place).put("at", now).toString()
             _state.value = WeatherState(weather = weather)
         } catch (e: Exception) {
-            _state.update { it.copy(loading = false, error = "Wetter konnte nicht geladen werden") }
+            _state.update { it.copy(loading = false, error = tr("Wetter konnte nicht geladen werden", "The weather could not be loaded")) }
         }
     }
 
@@ -160,7 +161,7 @@ object WeatherRepository {
         if (Prefs.weatherUseLocation && hasLocationPermission(appContext)) {
             val loc = currentLocation()
             if (loc != null) {
-                val name = reverseGeocode(loc) ?: "Aktueller Standort"
+                val name = reverseGeocode(loc) ?: tr("Aktueller Standort", "Current location")
                 return Triple(loc.latitude, loc.longitude, name)
             }
         }
@@ -245,26 +246,26 @@ object WeatherRepository {
 
     /** WMO-Wettercode -> (Symbol, Beschreibung). */
     fun describe(code: Int, isDay: Boolean = true): Pair<String, String> = when (code) {
-        0 -> (if (isDay) "☀\uFE0E" else "☾") to "Klar"
-        1 -> (if (isDay) "☀\uFE0E" else "☾") to "Überwiegend klar"
-        2 -> "⛅\uFE0E" to "Teilweise bewölkt"
-        3 -> "☁\uFE0E" to "Bedeckt"
-        45, 48 -> "≋" to "Nebel"
-        51, 53, 55 -> "☂\uFE0E" to "Nieselregen"
-        56, 57 -> "☂\uFE0E" to "Gefrierender Niesel"
-        61 -> "☂\uFE0E" to "Leichter Regen"
-        63 -> "☂\uFE0E" to "Regen"
-        65 -> "☂\uFE0E" to "Starker Regen"
-        66, 67 -> "☂\uFE0E" to "Gefrierender Regen"
-        71 -> "❄\uFE0E" to "Leichter Schneefall"
-        73 -> "❄\uFE0E" to "Schneefall"
-        75 -> "❄\uFE0E" to "Starker Schneefall"
-        77 -> "❄\uFE0E" to "Schneegriesel"
-        80, 81 -> "☂\uFE0E" to "Regenschauer"
-        82 -> "☂\uFE0E" to "Heftige Schauer"
-        85, 86 -> "❄\uFE0E" to "Schneeschauer"
-        95 -> "ϟ" to "Gewitter"
-        96, 99 -> "ϟ" to "Gewitter mit Hagel"
+        0 -> (if (isDay) "☀\uFE0E" else "☾") to tr("Klar", "Clear")
+        1 -> (if (isDay) "☀\uFE0E" else "☾") to tr("Überwiegend klar", "Mostly clear")
+        2 -> "⛅\uFE0E" to tr("Teilweise bewölkt", "Partly cloudy")
+        3 -> "☁\uFE0E" to tr("Bedeckt", "Overcast")
+        45, 48 -> "≋" to tr("Nebel", "Fog")
+        51, 53, 55 -> "☂\uFE0E" to tr("Nieselregen", "Drizzle")
+        56, 57 -> "☂\uFE0E" to tr("Gefrierender Niesel", "Freezing drizzle")
+        61 -> "☂\uFE0E" to tr("Leichter Regen", "Light rain")
+        63 -> "☂\uFE0E" to tr("Regen", "Rain")
+        65 -> "☂\uFE0E" to tr("Starker Regen", "Heavy rain")
+        66, 67 -> "☂\uFE0E" to tr("Gefrierender Regen", "Freezing rain")
+        71 -> "❄\uFE0E" to tr("Leichter Schneefall", "Light snow")
+        73 -> "❄\uFE0E" to tr("Schneefall", "Snow")
+        75 -> "❄\uFE0E" to tr("Starker Schneefall", "Heavy snow")
+        77 -> "❄\uFE0E" to tr("Schneegriesel", "Snow grains")
+        80, 81 -> "☂\uFE0E" to tr("Regenschauer", "Rain showers")
+        82 -> "☂\uFE0E" to tr("Heftige Schauer", "Heavy showers")
+        85, 86 -> "❄\uFE0E" to tr("Schneeschauer", "Snow showers")
+        95 -> "ϟ" to tr("Gewitter", "Thunderstorm")
+        96, 99 -> "ϟ" to tr("Gewitter mit Hagel", "Thunderstorm with hail")
         else -> "·" to "–"
     }
 }

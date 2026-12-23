@@ -1,5 +1,7 @@
 package com.minimal.launcher.vpn
 
+import com.minimal.launcher.Lang
+import com.minimal.launcher.tr
 import android.content.Context
 import android.content.pm.PackageManager
 import android.database.ContentObserver
@@ -159,7 +161,7 @@ fun formatBytes(bytes: Long, perSecond: Boolean = false): String {
     var v = bytes / 1000.0
     var i = 0
     while (v >= 1000 && i < units.lastIndex) { v /= 1000; i++ }
-    val num = if (v >= 100) "%.0f".format(v) else "%.1f".format(v).replace('.', ',')
+    val num = if (v >= 100) "%.0f".format(Lang.locale, v) else "%.1f".format(Lang.locale, v)
     return "$num ${units[i]}$unit"
 }
 
@@ -170,6 +172,6 @@ fun formatDuration(ms: Long): String {
         min < 1 -> "< 1 min"
         min < 60 -> "$min min"
         min < 24 * 60 -> "${min / 60} h ${min % 60} min"
-        else -> "${min / (24 * 60)} Tg ${min / 60 % 24} h"
+        else -> tr("${min / (24 * 60)} Tg ${min / 60 % 24} h", "${min / (24 * 60)} d ${min / 60 % 24} h")
     }
 }

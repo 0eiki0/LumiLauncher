@@ -16,16 +16,13 @@ No ads, no account, no search bar in the way.
 
 ### [⬇ Download the latest APK](https://github.com/0eiki0/LumiLauncher/releases/latest)
 
-<img src="docs/images/home.webp" width="30%" alt="Home screen with clock, weather, VPN status and apps">
-<img src="docs/images/weather.webp" width="30%" alt="Five-day weather forecast">
-<img src="docs/images/news.webp" width="30%" alt="News page with headlines and pictures">
+<img src="docs/images/en/home.webp" width="30%" alt="Home screen with clock, weather, VPN status and apps">
+<img src="docs/images/en/weather.webp" width="30%" alt="Five-day weather forecast">
+<img src="docs/images/en/news.webp" width="30%" alt="News page with headlines and pictures">
 
 <sub>Real app interface with made-up sample apps and news.</sub>
 
 </div>
-
-> [!NOTE]
-> The app itself is currently **only available in German**. The settings mentioned below are given with their German names so you can find them.
 
 **Contents:** [Features](#features) · [Installation](#installation) · [Gestures](#gestures) · [Battery](#battery) · [Privacy and permissions](#privacy-and-permissions) · [Updates](#updates) · [Backup](#backup) · [FAQ](#faq) · [Development](#development) · [License](#license)
 
@@ -43,17 +40,18 @@ No ads, no account, no search bar in the way.
 ### At a glance
 - **Clock and date** in a slim, large font.
 - **Weather** from Open-Meteo, free and without an account. Tap it for the five-day forecast.
-- **News page** to the left of the home screen: headlines from any RSS or Atom feed, with pictures. By default it only shows what you have not seen yet. Tagesschau, SPIEGEL and heise are preset and can be replaced.
+- **News page** to the left of the home screen: headlines from any RSS or Atom feed, with pictures. By default it only shows what you have not seen yet. BBC News is preset in English, Tagesschau, SPIEGEL and heise in German. All of them can be replaced.
 - **VPN status:** shows whether a VPN is active. Together with [VPN Warden](https://github.com/0eiki0/VPN-Warden) it also shows the connection, the network and, if you like, the data rate.
 
 ### Everyday use
 - **App drawer** with instant local search. Press Enter to open the first match.
 - **Import from Lawnchair:** pages, positions, folders, dock and custom names from a `.lawnchairbackup` file.
+- **English and German.** Lumi follows the language of your phone, or you choose one in the settings.
 - **Safe start:** after repeated crashes Lumi starts without widgets and, if that does not help, with a simple emergency page. That page still lists all your apps.
 
 <p align="center">
-  <img src="docs/images/folder.webp" width="30%" alt="Open folder">
-  <img src="docs/images/settings.webp" width="30%" alt="Settings for grid and dock">
+  <img src="docs/images/en/folder.webp" width="30%" alt="Open folder">
+  <img src="docs/images/en/settings.webp" width="30%" alt="Settings for grid and dock">
 </p>
 
 ## Installation
@@ -61,8 +59,8 @@ No ads, no account, no search bar in the way.
 **You need** a phone with Android 13 or newer. Lumi is developed for the Pixel 10; other devices should work but are not tested regularly.
 
 1. Download the APK from the [latest release](https://github.com/0eiki0/LumiLauncher/releases/latest) and open it. Android asks you to allow installing unknown apps for your browser or file manager.
-2. Open **Lumi-Einstellungen** (Lumi settings), tap **Als Standard festlegen** (set as default) and choose *LumiLauncher*.
-3. Optional: pick a place under **Wetter** (weather), choose your feeds under **News**, or import your Lawnchair backup under **Von Lawnchair übernehmen**.
+2. Open **Lumi Settings**, tap **Set as default** and choose *LumiLauncher*.
+3. Optional: pick a place under **Weather**, choose your feeds under **News**, or import your Lawnchair backup under **Import from Lawnchair**.
 
 **Going back** is always possible in Android's settings: *Apps → Default apps → Home app*.
 
@@ -115,7 +113,7 @@ Lumi checks GitHub for a new version about every 6 hours while you are on the ho
 
 ## Backup
 
-Under **Sicherung** (backup) you can save the layout, folders, custom names and all settings to a file and restore them later. Widgets and Android permissions are not included and have to be set up again.
+Under **Backup** you can save the layout, folders, custom names and all settings to a file and restore them later. Widgets and Android permissions are not included and have to be set up again.
 
 ## FAQ
 
@@ -153,7 +151,7 @@ The package name changed to `de.lumilauncher` with 1.1.0, so Android treats it a
 
 Lumi is written in Kotlin with Jetpack Compose. How to build it, run the tests and publish a version is described in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-Found a bug or have an idea? [Open an issue](https://github.com/0eiki0/LumiLauncher/issues). For crashes, please add the report from **Lumi-Einstellungen → Abstürze**, after checking it for anything you would rather keep private.
+Found a bug or have an idea? [Open an issue](https://github.com/0eiki0/LumiLauncher/issues). For crashes, please add the report from **Lumi Settings → Crashes**, after checking it for anything you would rather keep private.
 
 ## License
 

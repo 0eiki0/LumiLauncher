@@ -1,5 +1,6 @@
 package com.minimal.launcher.update
 
+import com.minimal.launcher.tr
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -162,7 +163,7 @@ object Updater {
                 }
             } catch (e: Exception) {
                 lastFailure = System.currentTimeMillis()
-                UpdateState.Failed("Prüfen fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}")
+                UpdateState.Failed(tr("Prüfen fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}", "Check failed: ${e.message ?: e.javaClass.simpleName}"))
             }
             val s = state
             if (auto && s is UpdateState.Available && !declined) {
@@ -230,7 +231,7 @@ object Updater {
             UpdateState.Ready(release, file, newPackage)
         } catch (e: Exception) {
             lastFailure = System.currentTimeMillis()
-            UpdateState.Failed("Download fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}")
+            UpdateState.Failed(tr("Download fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}", "Download failed: ${e.message ?: e.javaClass.simpleName}"))
         }
     }
 
@@ -268,7 +269,7 @@ object Updater {
                     session.commit(pending.intentSender)
                 }
             } catch (e: Exception) {
-                state = UpdateState.Failed("Installation fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}")
+                state = UpdateState.Failed(tr("Installation fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}", "Installation failed: ${e.message ?: e.javaClass.simpleName}"))
             }
         }
     }
@@ -298,7 +299,7 @@ object Updater {
                     declined = true
                     release?.let { UpdateState.Available(it) } ?: UpdateState.Idle
                 } else {
-                    UpdateState.Failed("Installation fehlgeschlagen: ${msg ?: "Fehler $status"}")
+                    UpdateState.Failed(tr("Installation fehlgeschlagen: ${msg ?: "Fehler $status"}", "Installation failed: ${msg ?: "error $status"}"))
                 }
             }
         }
@@ -354,15 +355,15 @@ object Updater {
         val pm = app.packageManager
         val flags = PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
         val archive: PackageInfo = pm.getPackageArchiveInfo(file.path, flags)
-            ?: throw IOException("Die Datei ist keine gültige APK")
+            ?: throw IOException(tr("Die Datei ist keine gültige APK", "The file is not a valid APK"))
         val moving = archive.packageName != app.packageName && archive.packageName == SUCCESSOR_PACKAGE
-        if (archive.packageName != app.packageName && !moving) throw IOException("Falsche App in der APK (${archive.packageName})")
+        if (archive.packageName != app.packageName && !moving) throw IOException(tr("Falsche App in der APK (${archive.packageName})", "Wrong app in the APK (${archive.packageName})"))
         val own = pm.getPackageInfo(app.packageName, flags)
-        if (archive.longVersionCode <= own.longVersionCode) throw IOException("Die APK ist nicht neuer als die installierte Version")
+        if (archive.longVersionCode <= own.longVersionCode) throw IOException(tr("Die APK ist nicht neuer als die installierte Version", "The APK is not newer than the installed version"))
         val ownCerts = own.signingInfo?.apkContentsSigners?.toSet()
         val newCerts = archive.signingInfo?.apkContentsSigners?.toSet()
         if (ownCerts.isNullOrEmpty() || ownCerts != newCerts) {
-            throw IOException("Die APK ist mit einem anderen Schlüssel signiert")
+            throw IOException(tr("Die APK ist mit einem anderen Schlüssel signiert", "The APK is signed with a different key"))
         }
         return if (moving) archive.packageName else null
     }
@@ -395,11 +396,11 @@ object Updater {
                 current = URL(current, location)
                 return@repeat
             }
-            if (code == 404) { conn.disconnect(); throw IOException("Kein Release gefunden") }
+            if (code == 404) { conn.disconnect(); throw IOException(tr("Kein Release gefunden", "No release found")) }
             if (code !in 200..299) { conn.disconnect(); throw IOException("HTTP $code") }
             return conn
         }
-        throw IOException("Zu viele Weiterleitungen")
+        throw IOException(tr("Zu viele Weiterleitungen", "Too many redirects"))
     }
 
     private fun httpGet(url: String): ByteArray {
@@ -421,7 +422,7 @@ object Updater {
                         if (n < 0) break
                         out.write(buf, 0, n)
                         done += n
-                        if (done > MAX_APK_BYTES) throw IOException("Datei zu groß")
+                        if (done > MAX_APK_BYTES) throw IOException(tr("Datei zu groß", "File too large"))
                         if (total > 0 && done - lastReport > 128 * 1024) {
                             lastReport = done
                             onProgress(done.toFloat() / total)

@@ -1,5 +1,7 @@
 package com.minimal.launcher.ui
 
+import com.minimal.launcher.Lang
+import com.minimal.launcher.tr
 import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +39,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
@@ -58,10 +59,10 @@ fun WeatherWidget(
 
     if (w == null) {
         val text = when {
-            state.needsSetup -> "Wetter: Ort festlegen  →"
-            state.loading -> "Wetter wird geladen …"
+            state.needsSetup -> tr("Wetter: Ort festlegen  →", "Weather: set a place  →")
+            state.loading -> tr("Wetter wird geladen …", "Loading weather …")
             state.error != null -> state.error!!
-            else -> "Wetter"
+            else -> tr("Wetter", "Weather")
         }
         Text(
             text,
@@ -117,7 +118,7 @@ fun WeatherWidget(
                 Text(description, style = OnWallpaper.copy(fontSize = 15.sp * scale))
                 val detail = buildList {
                     if (w.place.isNotEmpty()) add(w.place)
-                    add("gefühlt ${w.apparent.roundToInt()}°")
+                    add(tr("gefühlt ${w.apparent.roundToInt()}°", "feels ${w.apparent.roundToInt()}°"))
                 }.joinToString(" · ")
                 Text(detail, style = OnWallpaper.copy(fontSize = 13.sp * scale, color = OnWallpaper.color.copy(alpha = 0.75f)))
             }
@@ -131,15 +132,15 @@ fun WeatherWidget(
 private fun WeatherDetails(state: WeatherState, w: Weather) {
     val dim = Color.White.copy(alpha = 0.65f)
     Column(Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
-        Text(if (w.place.isEmpty()) "Vorhersage" else w.place, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-        Text("Gefühlt ${w.apparent.roundToInt()}° · Wind ${w.wind.roundToInt()} km/h", color = dim, fontSize = 13.sp)
+        Text(if (w.place.isEmpty()) tr("Vorhersage", "Forecast") else w.place, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+        Text(tr("Gefühlt ${w.apparent.roundToInt()}° · Wind ${w.wind.roundToInt()} km/h", "Feels like ${w.apparent.roundToInt()}° · wind ${w.wind.roundToInt()} km/h"), color = dim, fontSize = 13.sp)
     }
     GlassDivider()
     // Ältere Daten aus dem Speicher können noch mit gestern beginnen
     val today = LocalDate.now()
     w.days.filter { !it.date.isBefore(today) }.forEach { d ->
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            val label = if (d.date == today) "Heute" else d.date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
+            val label = if (d.date == today) tr("Heute", "Today") else d.date.dayOfWeek.getDisplayName(TextStyle.FULL, Lang.locale)
             Text(label, Modifier.width(96.dp), color = Color.White, fontSize = 15.sp, maxLines = 1)
             Text(WeatherRepository.describe(d.code).first, Modifier.width(30.dp), color = Color.White, fontSize = 18.sp)
             Text(d.rainChance?.let { "$it %" }.orEmpty(), Modifier.width(44.dp), color = Color(0xFF9CC9FF), fontSize = 13.sp, textAlign = TextAlign.End)
@@ -149,8 +150,8 @@ private fun WeatherDetails(state: WeatherState, w: Weather) {
     }
     GlassDivider()
     val updated = Instant.ofEpochMilli(w.fetchedAt).atZone(ZoneId.systemDefault())
-    val stand = updated.format(DateTimeFormatter.ofPattern(if (updated.toLocalDate() == today) "HH:mm" else "d.M., HH:mm"))
-    GlassHint(if (state.loading) "Wird aktualisiert …" else (state.error?.let { "$it · " } ?: "") + "Stand $stand")
+    val stand = updated.format(DateTimeFormatter.ofPattern(if (updated.toLocalDate() == today) "HH:mm" else tr("d.M., HH:mm", "d MMM, HH:mm"), Lang.locale))
+    GlassHint(if (state.loading) tr("Wird aktualisiert …", "Refreshing …") else (state.error?.let { "$it · " } ?: "") + tr("Stand $stand", "As of $stand"))
 }
 
 /** Vorhersage für die nächsten Tage (einzeln, wenn Wetter und VPN nebeneinanderstehen). */
@@ -169,7 +170,7 @@ private fun ForecastRow(w: Weather, scale: Float) {
             w.days.take(5).forEachIndexed { i, d ->
                 val (sym, _) = WeatherRepository.describe(d.code)
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    val label = if (i == 0) "Heute" else d.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
+                    val label = if (i == 0) tr("Heute", "Today") else d.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Lang.locale)
                     Text(label, style = OnWallpaper.copy(fontSize = 12.sp * scale, color = OnWallpaper.color.copy(alpha = 0.75f)))
                     Text(sym, style = OnWallpaper.copy(fontSize = 18.sp * scale))
                     Text("${d.max.roundToInt()}° ${d.min.roundToInt()}°", style = OnWallpaper.copy(fontSize = 12.sp * scale))

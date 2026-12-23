@@ -1,5 +1,6 @@
 package com.minimal.launcher.ui
 
+import com.minimal.launcher.tr
 import android.os.SystemClock
 import kotlinx.coroutines.delay
 import android.text.format.DateUtils
@@ -153,18 +154,18 @@ fun NewsScreen(isVisible: Boolean) {
                 ),
             ) {
                 item(key = "header") {
-                    Text("Nachrichten", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Light)
+                    Text(tr("Nachrichten", "News"), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Light)
                     val updated = if (state.updatedAt > 0) {
-                        "Aktualisiert " + Instant.ofEpochMilli(state.updatedAt).atZone(ZoneId.systemDefault())
+                        tr("Aktualisiert ", "Updated ") + Instant.ofEpochMilli(state.updatedAt).atZone(ZoneId.systemDefault())
                             .format(DateTimeFormatter.ofPattern("HH:mm"))
-                    } else if (state.loading) "Wird geladen …" else ""
+                    } else if (state.loading) tr("Wird geladen …", "Loading …") else ""
                     Text(updated, color = dim, fontSize = 13.sp)
                     Spacer(Modifier.height(16.dp))
                 }
                 item(key = "chips") {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-                        item { SourceChip(if (newCount > 0) "Neu · $newCount" else "Neu", onlyNew) { onlyNew = true } }
-                        item { SourceChip("Alle", !onlyNew) { onlyNew = false } }
+                        item { SourceChip(if (newCount > 0) tr("Neu · $newCount", "New · $newCount") else tr("Neu", "New"), onlyNew) { onlyNew = true } }
+                        item { SourceChip(tr("Alle", "All"), !onlyNew) { onlyNew = false } }
                         if (sources.size > 1) {
                             item { Box(Modifier.padding(horizontal = 2.dp).size(1.dp, 30.dp).background(Color.White.copy(alpha = 0.25f))) }
                             items(sources) { src -> SourceChip(src, source == src) { filter = if (source == src) null else src } }
@@ -172,21 +173,21 @@ fun NewsScreen(isVisible: Boolean) {
                     }
                 }
                 if (state.failedFeeds.isNotEmpty()) {
-                    item(key = "failed") { Text("Nicht erreichbar: ${state.failedFeeds.joinToString()}", color = dim, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp)) }
+                    item(key = "failed") { Text(tr("Nicht erreichbar: ${state.failedFeeds.joinToString()}", "Not reachable: ${state.failedFeeds.joinToString()}"), color = dim, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp)) }
                 }
                 if (shown.isEmpty() && !state.loading) {
                     item(key = "empty") {
                         if (onlyNew && bySource.isNotEmpty()) {
                             Column(Modifier.padding(top = 32.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("✓", color = Color.White, fontSize = 40.sp)
-                                Text("Du bist auf dem neuesten Stand", color = Color.White, fontSize = 17.sp)
+                                Text(tr("Du bist auf dem neuesten Stand", "You are all caught up"), color = Color.White, fontSize = 17.sp)
                                 Spacer(Modifier.height(12.dp))
-                                SourceChip("Alle Beiträge anzeigen", false) { onlyNew = false }
+                                SourceChip(tr("Alle Beiträge anzeigen", "Show all articles"), false) { onlyNew = false }
                             }
                         } else {
                             Text(
-                                if (Prefs.feeds.none { it.enabled }) "Keine Quellen aktiv. Lege in den Lumi-Einstellungen News-Feeds fest."
-                                else "Keine Nachrichten. Zum Aktualisieren nach unten ziehen.",
+                                if (Prefs.feeds.none { it.enabled }) tr("Keine Quellen aktiv. Lege in den Lumi-Einstellungen News-Feeds fest.", "No active sources. Choose news feeds in Lumi Settings.")
+                                else tr("Keine Nachrichten. Zum Aktualisieren nach unten ziehen.", "No news. Pull down to refresh."),
                                 color = dim, fontSize = 15.sp, modifier = Modifier.padding(top = 24.dp),
                             )
                         }

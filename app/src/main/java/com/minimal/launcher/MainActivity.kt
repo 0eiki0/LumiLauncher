@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
     private val homeTracker = HomeIntentTracker()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Lang.update(this)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.Transparent.toArgb()),
             navigationBarStyle = SystemBarStyle.dark(Color.Transparent.toArgb()),

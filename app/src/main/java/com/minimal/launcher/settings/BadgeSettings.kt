@@ -1,5 +1,6 @@
 package com.minimal.launcher.settings
 
+import com.minimal.launcher.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,9 +60,9 @@ fun BadgeSettings() {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { access = Badges.hasAccess(context) }
 
     Column(Modifier.padding(vertical = 10.dp)) {
-        Text("Benachrichtigungen am App-Icon")
+        Text(tr("Benachrichtigungen am App-Icon", "Notification badges on app icons"))
         Spacer(Modifier.height(8.dp))
-        val options = listOf("Aus", "Punkt", "Zahl")
+        val options = listOf(tr("Aus", "Off"), tr("Punkt", "Dot"), tr("Zahl", "Number"))
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             options.forEachIndexed { i, label ->
                 SegmentedButton(
@@ -77,22 +78,22 @@ fun BadgeSettings() {
         if (Prefs.badgeStyle != BADGE_OFF && !access) {
             Spacer(Modifier.height(10.dp))
             Text(
-                "Dafür braucht LumiLauncher Zugriff auf Benachrichtigungen. Er liest nur, welche App wie viele " +
-                    "Benachrichtigungen hat. Nichts davon verlässt dein Handy.",
+                tr("Dafür braucht LumiLauncher Zugriff auf Benachrichtigungen. Er liest nur, welche App wie viele ", "LumiLauncher needs notification access for this. It only reads which app has how many ") +
+                    tr("Benachrichtigungen hat. Nichts davon verlässt dein Handy.", "notifications. None of this leaves your phone."),
                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(Modifier.padding(top = 8.dp)) {
                 Button(onClick = {
                     runCatching { context.startActivity(Badges.accessIntent(context)) }
                         .onFailure { context.startActivity(Badges.fallbackIntent()) }
-                }) { Text("Zugriff erlauben") }
+                }) { Text(tr("Zugriff erlauben", "Allow access")) }
                 Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = { context.startActivity(Badges.appInfoIntent(context)) }) { Text("App-Info") }
+                OutlinedButton(onClick = { context.startActivity(Badges.appInfoIntent(context)) }) { Text(tr("App-Info", "App info")) }
             }
             Text(
-                "Ist der Schalter ausgegraut („Eingeschränkte Einstellung“)? Dann zuerst unter App-Info oben " +
-                    "rechts auf ⋮ tippen und „Eingeschränkte Einstellungen zulassen“ wählen. Das verlangt Android " +
-                    "bei Apps, die nicht aus dem Play Store kommen.",
+                tr("Ist der Schalter ausgegraut („Eingeschränkte Einstellung“)? Dann zuerst unter App-Info oben ", "Is the switch greyed out (“Restricted setting”)? Then first open App info, tap ⋮ in the top ") +
+                    tr("rechts auf ⋮ tippen und „Eingeschränkte Einstellungen zulassen“ wählen. Das verlangt Android ", "right corner and choose “Allow restricted settings”. Android requires this ") +
+                    tr("bei Apps, die nicht aus dem Play Store kommen.", "for apps that do not come from the Play Store."),
                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
             )
@@ -111,7 +112,7 @@ private fun BadgeColorPicker() {
 
     Spacer(Modifier.height(16.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Farbe", Modifier.weight(1f))
+        Text(tr("Farbe", "Colour"), Modifier.weight(1f))
         // Vorschau mit der gewählten Farbe
         BadgedIcon(count = 3, iconSize = 40.dp) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest))
@@ -132,7 +133,7 @@ private fun BadgeColorPicker() {
             Swatch(name, SolidColor(color), current == color.toArgb()) { Prefs.badgeColor = color.toArgb(); showCustom = false }
         }
         Swatch(
-            label = "Eigene",
+            label = tr("Eigene", "Custom"),
             brush = Brush.sweepGradient((0..6).map { Color.hsv(it * 60f % 360f, 0.75f, 0.95f) }),
             selected = isCustom || showCustom,
         ) {
@@ -142,9 +143,9 @@ private fun BadgeColorPicker() {
     }
     Text(
         when {
-            current == BADGE_COLOR_ICON -> "Jede App bekommt die Hauptfarbe ihres Icons."
-            current == BADGE_COLOR_SYSTEM -> "Passt sich den Farben deines Hintergrundbilds an."
-            else -> BadgePresets.firstOrNull { it.second.toArgb() == current }?.first ?: "Eigene Farbe"
+            current == BADGE_COLOR_ICON -> tr("Jede App bekommt die Hauptfarbe ihres Icons.", "Each app gets the main colour of its icon.")
+            current == BADGE_COLOR_SYSTEM -> tr("Passt sich den Farben deines Hintergrundbilds an.", "Matches the colours of your wallpaper.")
+            else -> BadgePresets.firstOrNull { it.second.toArgb() == current }?.first ?: tr("Eigene Farbe", "Custom colour")
         },
         fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 8.dp),
@@ -163,15 +164,15 @@ private fun CustomColor() {
     fun save() { Prefs.badgeColor = Color.hsv(hue, sat, value).toArgb() }
 
     Spacer(Modifier.height(8.dp))
-    Text("Farbton", fontSize = 13.sp)
+    Text(tr("Farbton", "Hue"), fontSize = 13.sp)
     Box(
         Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))
             .background(Brush.horizontalGradient((0..6).map { Color.hsv(it * 60f % 360f, 1f, 1f) })),
     )
     Slider(value = hue, onValueChange = { hue = it; save() }, valueRange = 0f..359f)
-    Text("Sättigung", fontSize = 13.sp)
+    Text(tr("Sättigung", "Saturation"), fontSize = 13.sp)
     Slider(value = sat, onValueChange = { sat = it; save() }, valueRange = 0f..1f)
-    Text("Helligkeit", fontSize = 13.sp)
+    Text(tr("Helligkeit", "Brightness"), fontSize = 13.sp)
     Slider(value = value, onValueChange = { value = it; save() }, valueRange = 0.2f..1f)
 }
 

@@ -49,10 +49,10 @@ object Http {
                 if (!ok) conn.disconnect()
             }
         }
-        throw IOException("Zu viele Weiterleitungen")
+        throw IOException(tr("Zu viele Weiterleitungen", "Too many redirects"))
     }
 }
 
 /** Liest höchstens [max] Bytes und bricht ab, wenn mehr kommt. */
 internal fun InputStream.readLimited(max: Int): ByteArray =
-    readNBytes(max + 1).also { if (it.size > max) throw IOException("Antwort zu groß") }
+    readNBytes(max + 1).also { if (it.size > max) throw IOException(tr("Antwort zu groß", "Response too large")) }

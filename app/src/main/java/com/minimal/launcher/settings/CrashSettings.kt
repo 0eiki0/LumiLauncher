@@ -1,5 +1,6 @@
 package com.minimal.launcher.settings
 
+import com.minimal.launcher.tr
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,15 +28,15 @@ internal fun CrashSettings() {
     var reports by remember { mutableStateOf(CrashGuard.reports().map { it.name.removeSuffix(".txt") to it.readText() }) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            "Berichte bleiben auf diesem Gerät, bis du sie selbst teilst. Es werden die letzten fünf aufgehoben.",
+            tr("Berichte bleiben auf diesem Gerät, bis du sie selbst teilst. Es werden die letzten fünf aufgehoben.", "Reports stay on this device until you share them yourself. The last five are kept."),
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (CrashGuard.widgetsPaused) {
-            Text("Nach mehreren Abstürzen sind die Widgets ausgeschaltet.")
-            Button(onClick = { CrashGuard.resumeWidgets() }) { Text("Widgets einschalten") }
+            Text(tr("Nach mehreren Abstürzen sind die Widgets ausgeschaltet.", "Widgets are turned off after several crashes."))
+            Button(onClick = { CrashGuard.resumeWidgets() }) { Text(tr("Widgets einschalten", "Turn on widgets")) }
         }
         if (reports.isEmpty()) {
-            Text("Keine Abstürze gespeichert")
+            Text(tr("Keine Abstürze gespeichert", "No crashes recorded"))
             return@Column
         }
         reports.forEach { (name, text) ->
@@ -51,11 +52,11 @@ internal fun CrashSettings() {
         Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                    .putExtra(Intent.EXTRA_SUBJECT, "LumiLauncher-Absturzberichte")
+                    .putExtra(Intent.EXTRA_SUBJECT, tr("LumiLauncher-Absturzberichte", "LumiLauncher crash reports"))
                     .putExtra(Intent.EXTRA_TEXT, reports.joinToString("\n\n") { it.second })
                 runCatching { context.startActivity(Intent.createChooser(send, null)) }
-            }) { Text("Teilen") }
-            OutlinedButton(onClick = { CrashGuard.deleteReports(); reports = emptyList() }) { Text("Löschen") }
+            }) { Text(tr("Teilen", "Share")) }
+            OutlinedButton(onClick = { CrashGuard.deleteReports(); reports = emptyList() }) { Text(tr("Löschen", "Delete")) }
         }
     }
 }

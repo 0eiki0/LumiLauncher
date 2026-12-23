@@ -40,7 +40,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w411dp-h923dp-420dpi")
+@Config(sdk = [36], qualifiers = "de-w411dp-h923dp-420dpi")
 class DragAndDropTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 

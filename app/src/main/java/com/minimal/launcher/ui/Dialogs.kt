@@ -1,5 +1,6 @@
 package com.minimal.launcher.ui
 
+import com.minimal.launcher.tr
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.KeyboardActions
@@ -46,7 +47,7 @@ fun RenameDialog(app: AppEntry, onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (app.shortcutId == null) "App umbenennen" else "Verknüpfung umbenennen") },
+        title = { Text(if (app.shortcutId == null) tr("App umbenennen", "Rename app") else tr("Verknüpfung umbenennen", "Rename shortcut")) },
         text = {
             Column {
                 OutlinedTextField(
@@ -59,16 +60,16 @@ fun RenameDialog(app: AppEntry, onDismiss: () -> Unit) {
                     modifier = Modifier.focusRequester(focus),
                 )
                 if (app.label != app.originalLabel) {
-                    Text("Originalname: ${app.originalLabel}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("Originalname: ${app.originalLabel}", "Original name: ${app.originalLabel}"), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         },
-        confirmButton = { TextButton(onClick = save) { Text("Speichern") } },
+        confirmButton = { TextButton(onClick = save) { Text(tr("Speichern", "Save")) } },
         dismissButton = {
             if (app.label != app.originalLabel) {
-                TextButton(onClick = { AppRepository.rename(app.key, null); onDismiss() }) { Text("Zurücksetzen") }
+                TextButton(onClick = { AppRepository.rename(app.key, null); onDismiss() }) { Text(tr("Zurücksetzen", "Reset")) }
             } else {
-                TextButton(onClick = onDismiss) { Text("Abbrechen") }
+                TextButton(onClick = onDismiss) { Text(tr("Abbrechen", "Cancel")) }
             }
         },
     )

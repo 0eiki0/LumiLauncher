@@ -26,7 +26,7 @@ import kotlin.concurrent.thread
 
 @RunWith(RobolectricTestRunner::class)
 @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "w411dp-h923dp-420dpi")
+@Config(sdk = [36], qualifiers = "de-w411dp-h923dp-420dpi")
 class NewsImageRetryTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     @After fun tearDown() = NewsRepository.setStateForTest(NewsState())

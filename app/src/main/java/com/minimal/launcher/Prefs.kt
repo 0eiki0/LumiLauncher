@@ -120,6 +120,9 @@ object Prefs {
             labelsJson = JSONObject().apply { value.forEach { (k, v) -> put(k, v) } }.toString()
         }
 
+    /** Noch nie etwas an den News-Quellen geändert. */
+    val feedsUntouched: Boolean get() = feedsJson.isEmpty()
+
     var feeds: List<Feed>
         get() {
             val json = feedsJson

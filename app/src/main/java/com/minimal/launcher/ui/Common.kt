@@ -1,5 +1,6 @@
 package com.minimal.launcher.ui
 
+import com.minimal.launcher.tr
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.ShortcutInfo
@@ -170,7 +171,7 @@ fun AppIcon(
                 GlassDivider()
             }
             menu(dismiss)
-            MenuItem("Umbenennen") { dismiss(); Dialogs.rename = app }
+            MenuItem(tr("Umbenennen", "Rename")) { dismiss(); Dialogs.rename = app }
         }
     }
 }

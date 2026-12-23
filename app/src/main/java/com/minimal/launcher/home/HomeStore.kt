@@ -1,5 +1,7 @@
 package com.minimal.launcher.home
 
+import com.minimal.launcher.Lang
+import com.minimal.launcher.news.NewsRepository
 import android.content.Context
 import android.util.AtomicFile
 import androidx.compose.runtime.getValue
@@ -117,6 +119,7 @@ object HomeStore {
     /** Erster Start: Telefon, Nachrichten, Chrome, Kamera ins Dock, ein paar Apps in die unterste Reihe. */
     fun applyDefaults(apps: List<AppEntry>) {
         if (Prefs.homeInitialized) return
+        if (!Lang.german && Prefs.feedsUntouched) Prefs.feeds = NewsRepository.EnglishFeeds
         val dockPkgs = listOf("com.google.android.dialer", "com.google.android.apps.messaging", "com.android.chrome", "com.google.android.GoogleCamera")
         val rowPkgs = listOf("com.google.android.apps.photos", "com.google.android.gm", "com.google.android.apps.maps", "com.google.android.deskclock")
         fun keyOf(pkg: String) = apps.firstOrNull { it.packageName == pkg && !it.isWork }?.key

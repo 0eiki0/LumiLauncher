@@ -1,5 +1,6 @@
 package com.minimal.launcher.backup
 
+import com.minimal.launcher.tr
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -34,7 +35,7 @@ object Backup {
 
     data class Summary(val apps: Int, val folders: Int, val pages: Int, val settings: Int, val created: String, val fromVersion: String)
 
-    fun fileName() = "LumiLauncher-Sicherung-${LocalDate.now()}.json"
+    fun fileName() = tr("LumiLauncher-Sicherung-${LocalDate.now()}.json", "LumiLauncher-Backup-${LocalDate.now()}.json")
 
     fun toJson(): String {
         val prefs = JSONObject()
@@ -63,7 +64,7 @@ object Backup {
 
     fun write(context: Context, uri: Uri) {
         context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(toJson().toByteArray()) }
-            ?: throw IOException("Datei lässt sich nicht schreiben")
+            ?: throw IOException(tr("Datei lässt sich nicht schreiben", "The file cannot be written"))
     }
 
     /** Legt die Sicherung im Ordner „Download“ ab (ohne Nachfrage, ab Android 10 ohne Berechtigung). */
@@ -75,7 +76,7 @@ object Backup {
             put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
         }
         val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-            ?: throw IOException("Download-Ordner nicht erreichbar")
+            ?: throw IOException(tr("Download-Ordner nicht erreichbar", "The Download folder is not accessible"))
         write(context, uri)
         return "${Environment.DIRECTORY_DOWNLOADS}/$name"
     }
@@ -83,15 +84,15 @@ object Backup {
     /** Liest und prüft eine Sicherung. */
     fun read(context: Context, uri: Uri): JSONObject {
         val text = context.contentResolver.openInputStream(uri)?.use { String(it.readLimited(Http.MAX_BYTES)) }
-            ?: throw IOException("Datei lässt sich nicht öffnen")
+            ?: throw IOException(tr("Datei lässt sich nicht öffnen", "The file cannot be opened"))
         return parse(text)
     }
 
     internal fun parse(text: String): JSONObject {
-        val json = runCatching { JSONObject(text) }.getOrElse { throw IOException("Das ist keine LumiLauncher-Sicherung") }
-        if (json.optString("format") != FORMAT) throw IOException("Das ist keine LumiLauncher-Sicherung")
-        if (json.optInt("version") > VERSION) throw IOException("Die Sicherung stammt aus einer neueren Version. Bitte erst LumiLauncher aktualisieren.")
-        json.optJSONObject("prefs") ?: throw IOException("Die Sicherung ist leer")
+        val json = runCatching { JSONObject(text) }.getOrElse { throw IOException(tr("Das ist keine LumiLauncher-Sicherung", "This is not a LumiLauncher backup")) }
+        if (json.optString("format") != FORMAT) throw IOException(tr("Das ist keine LumiLauncher-Sicherung", "This is not a LumiLauncher backup"))
+        if (json.optInt("version") > VERSION) throw IOException(tr("Die Sicherung stammt aus einer neueren Version. Bitte erst LumiLauncher aktualisieren.", "The backup comes from a newer version. Please update LumiLauncher first."))
+        json.optJSONObject("prefs") ?: throw IOException(tr("Die Sicherung ist leer", "The backup is empty"))
         return json
     }
 
@@ -126,7 +127,7 @@ object Backup {
             }
         }
         editor.putBoolean("home_init", true)
-        if (!editor.commit()) throw IOException("Speichern fehlgeschlagen")
+        if (!editor.commit()) throw IOException(tr("Speichern fehlgeschlagen", "Saving failed"))
         Prefs.reloadAll()
         HomeStore.init()
         AppRepository.reload()

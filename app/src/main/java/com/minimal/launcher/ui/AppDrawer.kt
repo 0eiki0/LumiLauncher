@@ -1,5 +1,6 @@
 package com.minimal.launcher.ui
 
+import com.minimal.launcher.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -105,7 +106,7 @@ fun AppDrawer(apps: List<AppEntry>, drag: DragController, open: Boolean, onClose
         TextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Apps durchsuchen") },
+            placeholder = { Text(tr("Apps durchsuchen", "Search apps")) },
             singleLine = true,
             shape = RoundedCornerShape(28.dp),
             colors = TextFieldDefaults.colors(
@@ -135,13 +136,13 @@ fun AppDrawer(apps: List<AppEntry>, drag: DragController, open: Boolean, onClose
                 Box(contentAlignment = Alignment.Center) {
                     AppIcon(app, (Prefs.iconSizeDp - 4).dp, showLabel = true, drag = drag) { dismiss ->
                         if (HomeStore.contains(app.key)) {
-                            MenuItem("Vom Homescreen entfernen") { dismiss(); HomeStore.removeApp(app.key) }
+                            MenuItem(tr("Vom Homescreen entfernen", "Remove from home screen")) { dismiss(); HomeStore.removeApp(app.key) }
                         } else {
-                            MenuItem("Zum Homescreen hinzufügen") { dismiss(); HomeStore.addApp(app.key) }
+                            MenuItem(tr("Zum Homescreen hinzufügen", "Add to home screen")) { dismiss(); HomeStore.addApp(app.key) }
                         }
-                        MenuItem("App-Info") { dismiss(); AppRepository.openAppInfo(app) }
-                        MenuItem("Ausblenden") { dismiss(); Prefs.hide(app.key) }
-                        MenuItem("Deinstallieren") { dismiss(); AppRepository.uninstall(app) }
+                        MenuItem(tr("App-Info", "App info")) { dismiss(); AppRepository.openAppInfo(app) }
+                        MenuItem(tr("Ausblenden", "Hide")) { dismiss(); Prefs.hide(app.key) }
+                        MenuItem(tr("Deinstallieren", "Uninstall")) { dismiss(); AppRepository.uninstall(app) }
                     }
                 }
             }

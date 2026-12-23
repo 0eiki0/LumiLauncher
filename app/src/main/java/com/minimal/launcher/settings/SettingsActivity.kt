@@ -1,5 +1,7 @@
 package com.minimal.launcher.settings
 
+import com.minimal.launcher.Lang
+import com.minimal.launcher.tr
 import android.Manifest
 import android.app.role.RoleManager
 import android.content.Intent
@@ -76,6 +78,7 @@ import kotlin.math.roundToInt
 
 class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        Lang.update(this)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (CrashGuard.emergency) {
@@ -120,7 +123,7 @@ internal fun DefaultLauncherCard() {
         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
     ) {
         Column(Modifier.padding(16.dp)) {
-            Text("Noch nicht dein Standard-Launcher", fontWeight = FontWeight.Medium)
+            Text(tr("Noch nicht dein Standard-Launcher", "Not your default launcher yet"), fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(8.dp))
             Button(onClick = {
                 runCatching {
@@ -130,7 +133,7 @@ internal fun DefaultLauncherCard() {
                         context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
                     }
                 }.onFailure { context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
-            }) { Text("Als Standard festlegen") }
+            }) { Text(tr("Als Standard festlegen", "Set as default")) }
         }
     }
 }
@@ -154,14 +157,14 @@ internal fun WeatherLocationSettings() {
         searching = true; error = null
         scope.launch {
             runCatching { WeatherRepository.searchPlaces(query) }
-                .onSuccess { results = it; if (it.isEmpty()) error = "Kein Ort gefunden" }
-                .onFailure { error = "Suche fehlgeschlagen" }
+                .onSuccess { results = it; if (it.isEmpty()) error = tr("Kein Ort gefunden", "No place found") }
+                .onFailure { error = tr("Suche fehlgeschlagen", "Search failed") }
             searching = false
         }
     }
 
     Column {
-        SwitchRow("Aktuellen Standort verwenden", "Ungefährer Standort, nur für das Wetter", Prefs.weatherUseLocation) { on ->
+        SwitchRow(tr("Aktuellen Standort verwenden", "Use current location"), tr("Ungefährer Standort, nur für das Wetter", "Approximate location, only for the weather"), Prefs.weatherUseLocation) { on ->
             if (on && !WeatherRepository.hasLocationPermission(context)) {
                 permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
             } else {
@@ -169,23 +172,23 @@ internal fun WeatherLocationSettings() {
                 WeatherRepository.refresh(force = true)
             }
         }
-        val current = if (Prefs.weatherCity.isNotEmpty()) Prefs.weatherCity else "keiner"
+        val current = if (Prefs.weatherCity.isNotEmpty()) Prefs.weatherCity else tr("keiner", "none")
         Text(
-            if (Prefs.weatherUseLocation) "Fester Ort als Ersatz: $current" else "Fester Ort: $current",
+            if (Prefs.weatherUseLocation) tr("Fester Ort als Ersatz: $current", "Fixed place as fallback: $current") else tr("Fester Ort: $current", "Fixed place: $current"),
             fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text("Ort suchen") },
+                label = { Text(tr("Ort suchen", "Search for a place")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { search() }),
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(8.dp))
-            Button(onClick = { search() }, enabled = !searching) { Text(if (searching) "…" else "Suchen") }
+            Button(onClick = { search() }, enabled = !searching) { Text(if (searching) "…" else tr("Suchen", "Search")) }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)) }
         results.forEach { p ->
@@ -223,7 +226,7 @@ internal fun LazyListScope.feedsEditor() {
     item {
         val missing = NewsRepository.Presets.filter { p -> feeds.none { it.url == p.url } }
         if (missing.isNotEmpty()) {
-            Text("Vorschläge", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+            Text(tr("Vorschläge", "Suggestions"), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(missing) { p -> AssistChip(onClick = { save(feeds + p) }, label = { Text("+ ${p.name}") }) }
             }
@@ -237,10 +240,10 @@ private fun AddFeed(onAdd: (Feed) -> Unit) {
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     Column(Modifier.padding(top = 12.dp)) {
-        Text("Eigener RSS- oder Atom-Feed", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(tr("Eigener RSS- oder Atom-Feed", "Custom RSS or Atom feed"), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(
-            url, { url = it }, label = { Text("Feed-URL (https://…)") }, singleLine = true,
+            url, { url = it }, label = { Text(tr("Feed-URL (https://…)", "Feed URL (https://…)")) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -253,7 +256,7 @@ private fun AddFeed(onAdd: (Feed) -> Unit) {
                 onAdd(Feed(n.trim(), NewsRepository.absolute(url.trim())))
                 name = ""; url = ""
             },
-        ) { Text("Hinzufügen") }
+        ) { Text(tr("Hinzufügen", "Add")) }
     }
 }
 
